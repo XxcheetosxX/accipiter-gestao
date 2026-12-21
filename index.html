@@ -2950,6 +2950,7 @@ function Icon({ name, size = 16, strokeWidth = 2, color, style, className }) {
     Save: <><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3"/><path d="M8 21v-7h8v7"/></>,
     Search: <><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></>,
     ChevronRight: <><path d="M9 6l6 6-6 6"/></>,
+    Download: <><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 20h16"/></>,
     TrendingUp: <><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></>,
     ArrowDownCircle: <><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 13l4 3 4-3"/></>,
     ArrowUpCircle: <><circle cx="12" cy="12" r="9"/><path d="M12 16V8M8 11l4-3 4 3"/></>,
@@ -5841,6 +5842,98 @@ const CN_CSS = `
 .cn-form .lg-erro{color:var(--r);font-size:12.5px}
 `;
 
+/* ---------------- Relatório de desempenho: quem se atribuiu, quanto concluiu e quanto deu retrabalho ---------------- */
+function relIso(d) { return d.toISOString().slice(0, 10); }
+function relPeriodo(k) {
+  if (k === "tudo") return { de: "", ate: "" };
+  const f = new Date(), i = new Date(); i.setDate(i.getDate() - Number(k));
+  return { de: relIso(i), ate: relIso(f) };
+}
+function relOrdens(data, de, ate) {
+  const no = (iso) => { const d = String(iso || "").slice(0, 10); return !!d && (!de || d >= de) && (!ate || d <= ate); };
+  const P = {};
+  const pe = (id) => { const m = (data.equipe || []).find((e) => e.id === id); if (!m) return null; if (!P[id]) P[id] = { id, nome: m.nome, seAtribuiu: 0, atribuidaPorOutros: 0, concluidas: 0, aprovadas: 0, devolvidas: 0, emAberto: 0, atrasadas: 0, retrabalho: [] }; return P[id]; };
+  (data.ordens || []).forEach((o) => {
+    const p = pe(o.responsavelId); if (!p) return;
+    if (o.criadoPorId && no(o.criadoEm)) { if (o.criadoPorId === o.responsavelId) p.seAtribuiu++; else p.atribuidaPorOutros++; }
+    if (o.status === "concluida") p.concluidas++; else { p.emAberto++; if (computeStatus(o) === "atrasada") p.atrasadas++; }
+    let dev = 0;
+    (o.revisoes || []).forEach((r) => { if (!no(r.em)) return; if (r.resultado === "aprovada") p.aprovadas++; else if (r.resultado === "devolvida") { p.devolvidas++; dev++; } });
+    if (dev && p.retrabalho.length < 20) p.retrabalho.push({ codigo: o.codigo, titulo: o.produto || "", vezes: dev });
+  });
+  return Object.values(P).map((p) => { const d = p.aprovadas + p.devolvidas; return { ...p, taxa: d ? Math.round((p.devolvidas / d) * 1000) / 10 : null }; })
+    .filter((p) => p.seAtribuiu + p.atribuidaPorOutros + p.concluidas + p.aprovadas + p.devolvidas + p.emAberto > 0).sort((a, b) => (a.nome < b.nome ? -1 : 1));
+}
+function Relatorio({ data, auth, chave }) {
+  const [per, setPer] = useState("30");
+  const [gt, setGt] = useState(null);
+  const [erro, setErro] = useState("");
+  const [aberto, setAberto] = useState(null);
+  const { de, ate } = relPeriodo(per);
+  const ord = relOrdens(data, de, ate);
+  useEffect(() => {
+    if (!chave) { setGt(null); return undefined; }
+    let off = false; setErro("");
+    srvPost("relatorioGt", { chave, de, ate }).then((d) => { if (!off) { if (d && d.pessoas) setGt(d.pessoas); else setErro((d && d.erro) || "Não foi possível carregar o módulo Tarefas."); } }).catch(() => { if (!off) setErro("Sem conexão com o servidor."); });
+    return () => { off = true; };
+  }, [chave, per]);
+  const pct = (v) => (v === null || v === undefined ? "—" : `${String(v).replace(".", ",")}%`);
+  const csv = () => {
+    const L = [["Sistema", "Pessoa", "Se atribuiu", "Atribuídas por outros", "Enviadas/concluídas", "Aprovadas", "Devolvidas (retrabalho)", "% retrabalho", "Em aberto", "Atrasadas"]];
+    ord.forEach((p) => L.push(["Manufatura", p.nome, p.seAtribuiu, p.atribuidaPorOutros, p.concluidas, p.aprovadas, p.devolvidas, pct(p.taxa), p.emAberto, p.atrasadas]));
+    (gt || []).forEach((p) => L.push(["Tarefas", p.nome, p.seAtribuiu, p.atribuidaPorOutros, p.enviadas, p.aprovadas, p.devolvidas, pct(p.taxaRetrabalho), p.emAberto, p.atrasadas]));
+    eqBaixarCSV("relatorio-desempenho", L);
+  };
+  const Th = ({ children, t }) => <th title={t}>{children}</th>;
+  const imprimir = () => window.print();
+  return (
+    <div className="view">
+      <style>{REL_CSS}</style>
+      <ViewHeader eyebrow="Gestão" title="Relatório de desempenho" subtitle="Quem se atribuiu tarefas, quantas concluiu e quantas voltaram para correção." action={<div className="rl-acoes"><button className="btn ghost" onClick={csv}><Icon name="Download" size={14} /> Baixar CSV</button><button className="btn ghost" onClick={imprimir}><Icon name="Printer" size={14} /> Imprimir</button></div>} />
+      <div className="md-filtro">
+        <span className="dim small-text">Período dos eventos:</span>
+        <select aria-label="Período" value={per} onChange={(e) => setPer(e.target.value)}>
+          <option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="365">Último ano</option><option value="tudo">Tudo</option>
+        </select>
+      </div>
+      <div className="panel" data-bloco="rel-tarefas">
+        <div className="panel-head"><h4><Icon name="ClipboardList" size={15} /> Módulo Tarefas</h4></div>
+        {!chave ? <p className="dim small-text" style={{ margin: 0 }}>Conecte o aparelho ao servidor da equipe (chave da equipe) para ver os números do módulo Tarefas.</p>
+          : erro ? <p className="field-error" role="alert">{erro}</p>
+          : gt === null ? <p className="dim small-text" style={{ margin: 0 }}>Carregando…</p>
+          : gt.length === 0 ? <p className="dim small-text" style={{ margin: 0 }}>Nada registrado neste período.</p> : (
+            <div className="rl-wrap"><table className="rl-tab">
+              <thead><tr><th>Pessoa</th><Th t="Pegou a tarefa da fila ou se atribuiu">Se atribuiu</Th><Th t="Alguém atribuiu a ela">Atribuídas por outros</Th><Th t="Vezes que enviou para revisão">Enviadas</Th><Th t="Aprovadas na revisão">Aprovadas</Th><Th t="Aprovadas já na 1ª revisão">De 1ª</Th><Th t="Devolvidas para correção">Retrabalho</Th><Th t="Devolvidas ÷ (aprovadas + devolvidas)">% retrabalho</Th><Th t="Aprovadas depois do prazo">Fora do prazo</Th><th>Em aberto</th><th>Atrasadas</th><Th t="Revisões que fez / devoluções que deu">Como revisor</Th></tr></thead>
+              <tbody>{gt.map((p) => (
+                <React.Fragment key={p.id}>
+                  <tr className={p.retrabalhoTarefas.length ? "rl-click" : ""} onClick={() => p.retrabalhoTarefas.length && setAberto(aberto === "g" + p.id ? null : "g" + p.id)}>
+                    <td><b>{p.nome}</b></td><td>{p.seAtribuiu}</td><td>{p.atribuidaPorOutros}</td><td>{p.enviadas}</td><td>{p.aprovadas}</td><td>{p.aprovadasDePrimeira}</td><td className={p.devolvidas ? "rl-r" : ""}>{p.devolvidas}</td><td>{pct(p.taxaRetrabalho)}</td><td>{p.foraDoPrazo}</td><td>{p.emAberto}</td><td className={p.atrasadas ? "rl-r" : ""}>{p.atrasadas}</td><td>{p.revisoesFeitas} / {p.devolucoesDadas}</td>
+                  </tr>
+                  {aberto === "g" + p.id && <tr><td colSpan={12} className="rl-det">Tarefas devolvidas: {p.retrabalhoTarefas.map((t) => `${t.codigo} · ${t.titulo} (${t.vezes}×)`).join("  ·  ")}</td></tr>}
+                </React.Fragment>))}</tbody>
+            </table></div>)}
+      </div>
+      <div className="panel" data-bloco="rel-ordens" style={{ marginTop: 14 }}>
+        <div className="panel-head"><h4><Icon name="Factory" size={15} /> Manufatura (ordens de serviço)</h4></div>
+        {ord.length === 0 ? <p className="dim small-text" style={{ margin: 0 }}>Nenhuma ordem com responsável neste período.</p> : (
+          <div className="rl-wrap"><table className="rl-tab">
+            <thead><tr><th>Pessoa</th><Th t="Responsável que criou a própria ordem">Se atribuiu</Th><Th t="Criada por outra pessoa">Atribuídas por outros</Th><th>Concluídas</th><Th t="Verificadas e aprovadas">Aprovadas</Th><Th t="Devolvidas na verificação">Retrabalho</Th><Th t="Devolvidas ÷ (aprovadas + devolvidas)">% retrabalho</Th><th>Em aberto</th><th>Atrasadas</th></tr></thead>
+            <tbody>{ord.map((p) => (
+              <React.Fragment key={p.id}>
+                <tr className={p.retrabalho.length ? "rl-click" : ""} onClick={() => p.retrabalho.length && setAberto(aberto === "o" + p.id ? null : "o" + p.id)}>
+                  <td><b>{p.nome}</b></td><td>{p.seAtribuiu}</td><td>{p.atribuidaPorOutros}</td><td>{p.concluidas}</td><td>{p.aprovadas}</td><td className={p.devolvidas ? "rl-r" : ""}>{p.devolvidas}</td><td>{pct(p.taxa)}</td><td>{p.emAberto}</td><td className={p.atrasadas ? "rl-r" : ""}>{p.atrasadas}</td>
+                </tr>
+                {aberto === "o" + p.id && <tr><td colSpan={9} className="rl-det">Ordens devolvidas: {p.retrabalho.map((t) => `${t.codigo} · ${t.titulo} (${t.vezes}×)`).join("  ·  ")}</td></tr>}
+              </React.Fragment>))}</tbody>
+          </table></div>)}
+        <p className="dim small-text" style={{ margin: "8px 0 0" }}>Atribuições, aprovações e devoluções respeitam o período. “Concluídas”, “em aberto” e “atrasadas” mostram a situação de hoje.</p>
+      </div>
+      <p className="dim small-text" style={{ margin: "10px 0 0" }}>Clique na linha de quem teve retrabalho para ver quais tarefas voltaram. “Se atribuiu” = pegou da fila ou criou para si; “atribuídas por outros” = outra pessoa colocou no nome dela.</p>
+    </div>
+  );
+}
+const REL_CSS = `.rl-acoes{display:flex;gap:8px}.rl-wrap{overflow:auto}.rl-tab{width:100%;border-collapse:collapse;font-size:13px}.rl-tab th,.rl-tab td{padding:8px 10px;text-align:center;border-bottom:1px solid var(--border);white-space:nowrap}.rl-tab th:first-child,.rl-tab td:first-child{text-align:left}.rl-tab th{color:var(--dim);font-weight:600;font-size:12px}.rl-click{cursor:pointer}.rl-click:hover{background:rgba(255,255,255,.04)}.rl-r{color:var(--r);font-weight:700}.rl-det{text-align:left!important;white-space:normal!important;color:var(--dim);font-size:12.5px;background:rgba(255,255,255,.03)}@media print{.sidebar,.app-header,.rl-acoes,.md-filtro{display:none!important}}`;
+
 function App() {
   const [data, setDataRaw] = useState(null);
   const dataRef = useRef(null);
@@ -6100,7 +6193,7 @@ function App() {
     if (!data) return;
     const modulosVisiveis = data.config?.modulosVisiveis || {};
     const chaves = ["tarefas", "manufatura", "estoque", "qualidade", "custos", "montador", "voo", "cronograma", "equipe"].filter((k) => modulosVisiveis[k] !== false).filter((k) => k !== "custos" || valoresVisiveis(data.config, auth)).filter((k) => permNivel(data.config, auth ? auth.role : "membro", k) !== "nao");
-    const validas = ["inicio", "painel", "meudia", ...chaves, ...(auth && auth.role === "admin" ? ["config"] : [])];
+    const validas = ["inicio", "painel", "meudia", "relatorio", ...chaves, ...(auth && auth.role === "admin" ? ["config"] : [])];
     if (!validas.includes(view)) setView("inicio");
   }, [data, auth, view]);
 
@@ -6166,6 +6259,7 @@ function App() {
   const NAV = [
     { key: "painel", label: "Painel", icon: "LayoutDashboard" },
     { key: "meudia", label: "Meu dia", icon: "Sun" },
+    { key: "relatorio", label: "Relatório", icon: "TrendingUp" },
     { key: "tarefas", label: "Tarefas", icon: "ClipboardList" },
     { key: "manufatura", label: "Manufatura", icon: "Factory" },
     { key: "estoque", label: "Estoque", icon: "Boxes" },
@@ -6175,14 +6269,14 @@ function App() {
     { key: "voo", label: "Voo e logística", icon: "Plane" },
     { key: "cronograma", label: "Cronograma", icon: "Calendar" },
     { key: "equipe", label: "Equipe", icon: "Users" },
-  ].filter((n) => n.key === "painel" || n.key === "meudia" || modulosVisiveis[n.key] !== false).filter((n) => n.key !== "custos" || verValores).filter((n) => permNivel(data.config, auth.role, n.key) !== "nao");
+  ].filter((n) => n.key === "painel" || n.key === "meudia" || (n.key === "relatorio" ? auth.role === "admin" || auth.role === "moderador" : modulosVisiveis[n.key] !== false)).filter((n) => n.key !== "custos" || verValores).filter((n) => permNivel(data.config, auth.role, n.key) !== "nao");
   if (isAdmin) NAV.push({ key: "config", label: "Configurações", icon: "Settings" });
   const linkNav = (k) => { const n = NAV.find((x) => x.key === k); return n ? { label: n.label, ativo: view === k, onClick: () => { clearTimeout(saidaTimer.current); setPainelSaindo(false); setView(k); } } : null; };
   const statusSalvar = { saving: { label: "salvando…", icone: "Loader2", girar: true }, saved: { label: "dados salvos", icone: "Save" }, error: { label: "falha ao salvar", icone: "AlertTriangle" } }[saveStatus];
   const detalheSync = srvEndereco ? (!srvOn ? "não conectado" : srvStatus === "syncing" ? "sincronizando…" : srvStatus === "error" ? "sem conexão" : "online") : !syncId ? "desativada" : syncStatus === "syncing" ? "sincronizando…" : syncStatus === "synced" ? "ativa" : syncStatus === "error" ? "erro" : "";
   const itensMenu = [
     { label: "Produção", bgColor: "#0e2429", links: ["painel", "meudia", "tarefas", "manufatura", "montador", "voo", "estoque"].map(linkNav).filter(Boolean) },
-    { label: "Gestão", bgColor: "#143039", links: ["qualidade", "custos", "cronograma", "equipe"].map(linkNav).filter(Boolean) },
+    { label: "Gestão", bgColor: "#143039", links: ["relatorio", "qualidade", "custos", "cronograma", "equipe"].map(linkNav).filter(Boolean) },
     { label: "Sistema", bgColor: "#2a0d17", links: [
       linkNav("config"),
       { label: "Sincronização", detalhe: detalheSync, onClick: () => setShowSyncModal(true) },
@@ -6207,6 +6301,7 @@ function App() {
       <main className={`main ${editando && isAdmin ? "editando" : ""} ${permClasse}`}><ValoresCtx.Provider value={verValores}>
         {permClasse && <div className="perm-aviso"><Icon name="ShieldCheck" size={14} /><span>{permClasse === "perm-ver" ? `Modo visualização: seu nível (${NIVEL_LABEL[auth.role]}) só permite consultar ${permRotulo(view)}.` : `Seu nível (${NIVEL_LABEL[auth.role]}) pode registrar e atualizar em ${permRotulo(view)}, mas não excluir.`}</span></div>}
         {view === "painel" && <Painel data={data} saindo={painelSaindo} />}
+        {view === "relatorio" && (auth.role === "admin" || auth.role === "moderador") && <Relatorio data={data} auth={auth} chave={srvChave} />}
         {view === "meudia" && <MeuDia data={data} setData={setData} auth={auth} irPara={setView} gt={gtLista} />}
         {view === "tarefas" && <Tarefas nome={auth.nome} />}
         {view === "manufatura" && <Manufatura data={data} setData={setData} askDelete={askDelete} />}
