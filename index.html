@@ -5714,6 +5714,7 @@ function ConectarTela({ data, pub, onSondar, onAdotar, onEnviar, onVoltar, onImp
   const escolher = async (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; try { setImpMsg(await onImportar(f)); } catch (x) { setImpMsg("Não deu certo: " + x.message); } };
   return (
     <div className="login-shell">
+      <style>{CN_CSS}</style>
       <FundoApp vis={visCfg(data && data.config)} login />
       <div className="login-card cnx-card">
         <img className="lg-logo" src={LOGO_SMALL} alt="Accipiter" draggable="false" />
@@ -5770,7 +5771,7 @@ function ServidorModal({ conectado, status, rev, admin, temLocal, onSondar, onAd
   );
 }
 const CN_CSS = `
-.cnx-card{max-width:440px}.cn-form{display:flex;flex-direction:column;gap:12px;text-align:left}
+.cnx-card{max-width:440px}.cnx-card .btn.primary{background:#2fc0d2;color:#06222a;border:none;border-radius:12px;padding:12px 18px;font:700 15px "Segoe UI",sans-serif;cursor:pointer}.cnx-card .btn.primary:hover{filter:brightness(1.08)}.cnx-card .btn.primary:disabled{opacity:.5;cursor:not-allowed}.cn-form{display:flex;flex-direction:column;gap:12px;text-align:left}
 .cn-form p{margin:0;font-size:13px;line-height:1.45}
 .cn-imp{margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
 .cn-botoes{display:flex;gap:8px;flex-wrap:wrap}
