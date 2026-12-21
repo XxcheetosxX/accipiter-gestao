@@ -5240,6 +5240,7 @@ function MeuDia({ data, setData, auth, irPara, gt }) {
   // marcos
   const marcos = (data.marcos || []).map((m) => ({ m, I: marcoInfo(m, ordens) })).filter(({ I }) => !I.feito && (I.nivel === "atrasado" || I.nivel === "risco" || I.nivel === "atencao" || (I.dias !== null && I.dias <= 7))).sort((a, b) => (a.m.data < b.m.data ? -1 : 1));
 
+  const verEquipe = auth.role === "admin" || auth.role === "moderador"; // membro não vê atrasos da equipe nem estoque
   const total = atrasadas.length + paraRevisar.length + insp.length + ncs.length;
   const Bloco = ({ titulo, icon, cor, itens, vazio, mod, children }) => (
     <div className="panel md-bloco" data-bloco={mod}>
@@ -5259,14 +5260,14 @@ function MeuDia({ data, setData, auth, irPara, gt }) {
     <div className="view">
       <style>{MD_CSS}</style>
       <ViewHeader eyebrow="Meu dia" title={`${saud}${me ? `, ${me.nome.split(" ")[0]}` : ""}`} subtitle={total ? `Você tem ${total} ${total === 1 ? "pendência" : "pendências"} para resolver.` : "Nada urgente para você agora."} action={<button className="btn ghost" onClick={() => window.dispatchEvent(new CustomEvent("mfg-scan"))}><Icon name="QrCode" size={14} /> Escanear QR</button>} />
-      <div className="md-filtro">
+      {verEquipe && <div className="md-filtro">
         <span className="dim small-text">Estoque e atrasos de:</span>
         <select aria-label="Área" value={area} onChange={(e) => setArea(e.target.value)}>
           {minhasTags.length > 0 && <option value="minha">Minha área ({minhasTags.map((t) => (getTagsArea(cfg).find((x) => x.id === t) || {}).nome).filter(Boolean).join(", ")})</option>}
           <option value="todas">Todas as áreas</option>
           {getTagsArea(cfg).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
         </select>
-      </div>
+      </div>}
       <div className="md-grid">
         <Bloco titulo="Tarefas a fazer" icon="ClipboardList" cor="var(--b)" mod="afazer" itens={aFazer} vazio="Nenhuma tarefa em aberto para você.">
           {aFazer.slice(0, MD_LIM).map((o) => { const dv = devolvida(o); return <Linha key={o.id} onClick={() => abreOrdem(o.id)} titulo={`${o.codigo} · ${o.produto || "sem nome"}`} sub={dv ? `devolvida por ${dv.por}: ${dv.comentario}` : `prazo ${fd(o.dataFim)} · ${progresso(o)}% pronto`} dir={o.dataFim ? quando(o.dataFim) : ""} cor={diasAte(o.dataFim) <= 2 ? "var(--y)" : "var(--dim)"} />; })}
@@ -5293,6 +5294,7 @@ function MeuDia({ data, setData, auth, irPara, gt }) {
           {[...insp.map((i) => <Linha key={i.id} onClick={() => irPara("qualidade")} titulo={`Inspeção · ${i.etapa || "etapa"}`} sub={i.descricao || "sem descrição"} dir="corrigir" cor="var(--y)" />), ...ncs.map((n) => <Linha key={n.id} onClick={() => irPara("qualidade")} titulo={`NC · ${n.tipo || ""}`} sub={n.descricao || "sem descrição"} dir={n.status === "em_tratamento" ? "em tratamento" : "aberta"} cor="var(--r)" />)].slice(0, MD_LIM)}
           {mais(insp.length + ncs.length)}
         </Bloco>
+        {verEquipe && <>
         <Bloco titulo={alvo ? "Estoque baixo da área" : "Estoque baixo"} icon="Boxes" cor="var(--y)" mod="estoque" itens={baixosArea} vazio={alvo ? "Nenhum item da área abaixo do mínimo." : "Nenhum item abaixo do mínimo."}>
           {baixosArea.slice(0, MD_LIM).map((r) => <Linha key={r.id} onClick={() => irPara("estoque")} titulo={r.nome} sub={`mínimo ${eqNum(r.estoqueMinimo)} ${r.unidade || ""} · ${tagsTxt(r) || "sem área"}`} dir={`${eqNum(r.estoqueAtual)} ${r.unidade || ""}`} cor={r.estoqueAtual <= 0 ? "var(--r)" : "var(--y)"} />)}
           {mais(baixosArea.length)}
@@ -5302,6 +5304,7 @@ function MeuDia({ data, setData, auth, irPara, gt }) {
           {atrasosArea.slice(0, MD_LIM).map((o) => <Linha key={o.id} onClick={() => abreOrdem(o.id)} titulo={`${o.codigo} · ${o.produto || "sem nome"}`} sub={`${rotuloMb(equipe.find((e) => e.id === o.responsavelId))} · prazo ${fd(o.dataFim)}`} dir={quando(o.dataFim)} cor="var(--r)" />)}
           {mais(atrasosArea.length)}
         </Bloco>
+        </>}
         <Bloco titulo={verTodos ? "Chamados abertos" : "Meus chamados abertos"} icon="Clock" cor="var(--b)" mod="chamados" itens={chamados} vazio="Nenhum chamado aberto.">
           {chamados.slice(0, MD_LIM).map((c) => <Linha key={c.id} titulo={`${c.codigo} · ${c.tipo || ""}`} sub={`${c.por || ""} · ${(c.msg || "").slice(0, 70)}`} dir={c.em ? new Date(c.em).toLocaleDateString("pt-BR") : ""} />)}
           {mais(chamados.length)}
