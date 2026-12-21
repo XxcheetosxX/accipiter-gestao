@@ -5314,12 +5314,24 @@ function MeuDia({ data, setData, auth, irPara, gt }) {
       {(gt || []).length > 0 && (() => {
         const norm = (x) => String(x || "").trim().toLowerCase();
         const eu = norm(auth && auth.nome);
-        const minhasGt = (gt || []).filter((t) => !eu || norm(t.executor) === eu || norm(t.revisor) === eu);
-        const mostra = minhasGt.length ? minhasGt : [];
+        const meus = (gt || []).filter((t) => !eu || norm(t.executor) === eu || norm(t.revisor) === eu);
+        const fila = (gt || []).filter((t) => !t.executor && t.status === "PENDENTE");
+        const venc = (t) => t.prazo && diasAte(t.prazo) < 0;
+        const emRev = (t) => t.status === "AGUARDANDO_REVISAO" || t.status === "APROVADA";
+        const grupos = [
+          ["afazer", "A fazer", "ClipboardList", [...meus, ...fila.filter((t) => !meus.includes(t))].filter((t) => ["PENDENTE", "ATRIBUIDA"].includes(t.status) && !venc(t))],
+          ["processo", "Em processo", "Clock", meus.filter((t) => ["EM_ANDAMENTO", "PAUSADA", "CORRECAO_NECESSARIA"].includes(t.status) && !venc(t))],
+          ["atraso", "Em atraso", "AlertTriangle", meus.filter((t) => t.status !== "CONCLUIDA" && !emRev(t) && venc(t))],
+          ["revisao", "Em revisão", "ShieldCheck", meus.filter(emRev)],
+          ["final", "Finalizadas (já inspecionadas)", "Check", meus.filter((t) => t.status === "CONCLUIDA")],
+        ];
         return (
           <div style={{ marginTop: 14 }}>
-            <BlocoGt itens={mostra} mod="meudia-gt" titulo="Minhas tarefas do módulo Tarefas" vazio="Nenhuma tarefa do módulo Tarefas está no seu nome." onAbrir={() => irPara("tarefas")} />
-            <p className="dim small-text" style={{ margin: "6px 0 0" }}>{(gt || []).length} tarefa(s) em aberto no módulo Tarefas ao todo. Para criar, assumir ou revisar, abra <a href="#" onClick={(e) => { e.preventDefault(); irPara("tarefas"); }}>Tarefas</a>.</p>
+            <h4 className="dim small-text" style={{ margin: "0 0 8px" }}>Módulo Tarefas · o que está no seu nome</h4>
+            <div className="md-grid">
+              {grupos.map(([k, t, ic, it]) => <BlocoGt key={k} itens={it} mod={"meudia-gt-" + k} titulo={t} icone={ic} vazio="Nada aqui." onAbrir={() => irPara("tarefas")} />)}
+            </div>
+            <p className="dim small-text" style={{ margin: "6px 0 0" }}>Para criar, assumir ou revisar, abra <a href="#" onClick={(e) => { e.preventDefault(); irPara("tarefas"); }}>Tarefas</a>. Finalizadas dos últimos 30 dias.</p>
           </div>
         );
       })()}
@@ -5529,20 +5541,20 @@ function useTarefasGt(ativo, chave) {
   }, [ativo, chave]);
   return l;
 }
-const GT_ROTULO = { PENDENTE: "na fila", ATRIBUIDA: "atribuída", EM_ANDAMENTO: "em andamento", PAUSADA: "pausada", AGUARDANDO_REVISAO: "aguardando revisão", CORRECAO_NECESSARIA: "correção necessária", APROVADA: "aprovada" };
-function BlocoGt({ itens, onAbrir, titulo, vazio, mod }) {
+const GT_ROTULO = { PENDENTE: "na fila", ATRIBUIDA: "atribuída", EM_ANDAMENTO: "em andamento", PAUSADA: "pausada", AGUARDANDO_REVISAO: "aguardando revisão", CORRECAO_NECESSARIA: "correção necessária", APROVADA: "aprovada", CONCLUIDA: "finalizada" };
+function BlocoGt({ itens, onAbrir, titulo, vazio, mod, icone }) {
   const ord = [...itens].sort((a, b) => ((a.prazo || "9") < (b.prazo || "9") ? -1 : 1));
   const fd = (iso) => (iso ? new Date(iso + "T12:00:00").toLocaleDateString("pt-BR") : "sem prazo");
   const quando = (iso) => { if (!iso) return ""; const n = diasAte(iso); return n < 0 ? `atrasada ${-n} dia(s)` : n === 0 ? "vence hoje" : `vence em ${n} dia(s)`; };
   return (
     <div className="panel md-bloco" data-bloco={mod || "gt-tarefas"}>
-      <div className="panel-head"><h4><Icon name="ClipboardList" size={15} /> {titulo || "Tarefas do módulo Tarefas"}</h4><span className="md-n" style={{ background: ord.length ? "var(--b)" : "var(--border)" }}>{ord.length}</span></div>
+      <div className="panel-head"><h4><Icon name={icone || "ClipboardList"} size={15} /> {titulo || "Tarefas do módulo Tarefas"}</h4><span className="md-n" style={{ background: ord.length ? "var(--b)" : "var(--border)" }}>{ord.length}</span></div>
       {ord.length === 0 ? <p className="dim small-text" style={{ margin: 0 }}>{vazio || "Nenhuma tarefa em aberto no módulo Tarefas."}</p> : (
         <div className="md-lista">
           {ord.slice(0, 40).map((t) => (
             <div className="md-it" key={t.id} role="button" tabIndex={0} style={{ cursor: "pointer" }} onClick={() => onAbrir(t)} onKeyDown={(e) => { if (e.key === "Enter") onAbrir(t); }}>
               <div className="md-tx"><b>{t.codigo} · {t.titulo}</b><span className="dim">{t.executor ? `executor ${t.executor}` : "fila aberta (qualquer um pode pegar)"}{t.revisor ? ` · revisor ${t.revisor}` : ""} · {GT_ROTULO[t.status] || t.status} · prazo {fd(t.prazo)}</span></div>
-              <span className="md-dir" style={{ color: t.prazo && diasAte(t.prazo) < 0 ? "var(--r)" : "var(--dim)" }}>{quando(t.prazo)}</span>
+              <span className="md-dir" style={{ color: t.status !== "CONCLUIDA" && t.prazo && diasAte(t.prazo) < 0 ? "var(--r)" : "var(--dim)" }}>{t.status === "CONCLUIDA" ? "finalizada" : quando(t.prazo)}</span>
             </div>
           ))}
         </div>
