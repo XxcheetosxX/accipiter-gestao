@@ -5573,7 +5573,7 @@ const PUB_CSS = `
 `;
 
 /* ---------------- Servidor online (Google Apps Script): dados compartilhados + página pública ---------------- */
-const SRV_URL_KEY = "mfg-srv-url-v1", SRV_CHAVE_KEY = "mfg-srv-key-v1", SRV_POLL_MS = 20000;
+const SRV_URL_KEY = "mfg-srv-url-v1", SRV_CHAVE_KEY = "mfg-srv-key-v1", SRV_POLL_MS = 7000;
 (function srvConvite() { // link de convite: ?s=<endereço do servidor>&k=<chave da equipe> (é guardado e some da barra de endereço)
   try {
     const q = new URLSearchParams(location.search), s = q.get("s"), k = q.get("k");
@@ -5871,10 +5871,10 @@ function App() {
       const R = srvRef.current;
       if (R.base) { try { const p = scDiff(R.base, dataRef.current); if (p) localStorage.setItem(PEND_KEY, JSON.stringify(p)); else localStorage.removeItem(PEND_KEY); } catch (e) { /* ok */ } }
       srvSyncRef.current && srvSyncRef.current();
-    }, 1000);
+    }, 350);
     return () => clearTimeout(t);
   }, [data, srvOn, srvPronto, loading]);
-  useEffect(() => { // confere novidades a cada 20 s (só com a aba visível) e ao voltar para a aba
+  useEffect(() => { // confere novidades a cada 7 s (só com a aba visível) e ao voltar para a aba
     if (loading || !srvOn) return undefined;
     const f = () => { if (!document.hidden) srvSyncRef.current && srvSyncRef.current(true); };
     f();
