@@ -5200,7 +5200,7 @@ function VerificarModal({ ordem, data, setData, auth, onClose }) {
   );
 }
 
-function MeuDia({ data, setData, auth, irPara }) {
+function MeuDia({ data, setData, auth, irPara, gt }) {
   const cfg = data.config || {};
   const equipe = data.equipe || [], ordens = data.ordens || [], recursos = data.recursos || [];
   const me = equipe.find((m) => m.id === auth.id) || null;
@@ -5311,7 +5311,19 @@ function MeuDia({ data, setData, auth, irPara }) {
           {mais(marcos.length)}
         </Bloco>
       </div>
-      <p className="dim small-text" style={{ marginTop: 14 }}>As tarefas da aba <b>Tarefas</b> (módulo ligado ao servidor Google) entram aqui quando o servidor for conectado; por enquanto veja-as em <a href="#" onClick={(e) => { e.preventDefault(); irPara("tarefas"); }}>Tarefas</a>.</p>
+      {(gt || []).length > 0 && (() => {
+        const norm = (x) => String(x || "").trim().toLowerCase();
+        const eu = norm(auth && auth.nome);
+        const minhasGt = (gt || []).filter((t) => !eu || norm(t.executor) === eu || norm(t.revisor) === eu);
+        const mostra = minhasGt.length ? minhasGt : [];
+        return (
+          <div style={{ marginTop: 14 }}>
+            <BlocoGt itens={mostra} mod="meudia-gt" titulo="Minhas tarefas do módulo Tarefas" vazio="Nenhuma tarefa do módulo Tarefas está no seu nome." onAbrir={() => irPara("tarefas")} />
+            <p className="dim small-text" style={{ margin: "6px 0 0" }}>{(gt || []).length} tarefa(s) em aberto no módulo Tarefas ao todo. Para criar, assumir ou revisar, abra <a href="#" onClick={(e) => { e.preventDefault(); irPara("tarefas"); }}>Tarefas</a>.</p>
+          </div>
+        );
+      })()}
+      {(gt || []).length === 0 && <p className="dim small-text" style={{ marginTop: 14 }}>As tarefas criadas no módulo <a href="#" onClick={(e) => { e.preventDefault(); irPara("tarefas"); }}>Tarefas</a> aparecem aqui quando estiverem publicadas e no seu nome.</p>}
     </div>
   );
 }
@@ -5503,8 +5515,43 @@ const QR_CSS = `
 }
 `;
 
+/* Tarefas do módulo Tarefas (servidor Google), só leitura: vêm da visão pública do servidor. */
+function useTarefasGt(ativo, chave) {
+  const [l, setL] = useState([]);
+  useEffect(() => {
+    if (!ativo) return undefined;
+    let off = false;
+    const f = () => { if (document.hidden) return; (chave ? srvPost("tarefasGt", { chave }) : srvPost("publico", {})).then((d) => { if (!off) setL((d && d.tarefasGt) || []); }).catch(() => { /* sem conexão: mantém a lista */ }); };
+    f();
+    const i = setInterval(f, 30000);
+    document.addEventListener("visibilitychange", f);
+    return () => { off = true; clearInterval(i); document.removeEventListener("visibilitychange", f); };
+  }, [ativo, chave]);
+  return l;
+}
+const GT_ROTULO = { PENDENTE: "na fila", ATRIBUIDA: "atribuída", EM_ANDAMENTO: "em andamento", PAUSADA: "pausada", AGUARDANDO_REVISAO: "aguardando revisão", CORRECAO_NECESSARIA: "correção necessária", APROVADA: "aprovada" };
+function BlocoGt({ itens, onAbrir, titulo, vazio, mod }) {
+  const ord = [...itens].sort((a, b) => ((a.prazo || "9") < (b.prazo || "9") ? -1 : 1));
+  const fd = (iso) => (iso ? new Date(iso + "T12:00:00").toLocaleDateString("pt-BR") : "sem prazo");
+  const quando = (iso) => { if (!iso) return ""; const n = diasAte(iso); return n < 0 ? `atrasada ${-n} dia(s)` : n === 0 ? "vence hoje" : `vence em ${n} dia(s)`; };
+  return (
+    <div className="panel md-bloco" data-bloco={mod || "gt-tarefas"}>
+      <div className="panel-head"><h4><Icon name="ClipboardList" size={15} /> {titulo || "Tarefas do módulo Tarefas"}</h4><span className="md-n" style={{ background: ord.length ? "var(--b)" : "var(--border)" }}>{ord.length}</span></div>
+      {ord.length === 0 ? <p className="dim small-text" style={{ margin: 0 }}>{vazio || "Nenhuma tarefa em aberto no módulo Tarefas."}</p> : (
+        <div className="md-lista">
+          {ord.slice(0, 40).map((t) => (
+            <div className="md-it" key={t.id} role="button" tabIndex={0} style={{ cursor: "pointer" }} onClick={() => onAbrir(t)} onKeyDown={(e) => { if (e.key === "Enter") onAbrir(t); }}>
+              <div className="md-tx"><b>{t.codigo} · {t.titulo}</b><span className="dim">{t.executor ? `executor ${t.executor}` : "fila aberta (qualquer um pode pegar)"}{t.revisor ? ` · revisor ${t.revisor}` : ""} · {GT_ROTULO[t.status] || t.status} · prazo {fd(t.prazo)}</span></div>
+              <span className="md-dir" style={{ color: t.prazo && diasAte(t.prazo) < 0 ? "var(--r)" : "var(--dim)" }}>{quando(t.prazo)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 /* ---------------- Página inicial pública: as tarefas aparecem ao abrir, sem login (somente leitura) ---------------- */
-function InicioTarefas({ data, setData, onEntrar, semAjuda }) {
+function InicioTarefas({ data, setData, onEntrar, semAjuda, gt }) {
   const cfg = data.config || {}, equipe = data.equipe || [], ordens = data.ordens || [];
   const [area, setArea] = useState("todas");
   const [busca, setBusca] = useState("");
@@ -5559,6 +5606,7 @@ function InicioTarefas({ data, setData, onEntrar, semAjuda }) {
           <Lista mod="pub-atrasadas" titulo="Tarefas atrasadas" icon="AlertTriangle" cor="var(--r)" itens={atrasadas} vazio="Nenhuma tarefa atrasada." sub={(o) => `${exec(o)} · prazo ${fd(o.dataFim)} · ${progresso(o)}% pronto`} dir={(o) => quando(o.dataFim)} />
           <Lista mod="pub-revisar" titulo="Tarefas para revisar" icon="ShieldCheck" cor="var(--y)" itens={paraRev} vazio="Nenhuma tarefa concluída esperando revisão." sub={(o) => `executor ${exec(o)} · revisor ${o.revisorId ? nomeDe(o.revisorId) : "não definido"}`} dir={() => "aguardando"} />
         </div>
+        {(gt || []).length > 0 && <div style={{ marginTop: 14 }}><BlocoGt itens={gt} onAbrir={() => onEntrar()} mod="pub-gt" /></div>}
       </div>
     </div>
   );
@@ -5829,6 +5877,7 @@ function App() {
   const [srvRev, setSrvRev] = useState(0);
   const [srvPronto, setSrvPronto] = useState(false);
   const [pubSrv, setPubSrv] = useState(null);
+  const gtLista = useTarefasGt(!!srvEndereco && !loading, srvChave);
   const srvRef = useRef({ base: null, rev: 0, busy: false, again: false, ultimo: 0, sonda: null, chaveTmp: "" });
   const srvSyncRef = useRef(null);
   srvSyncRef.current = async (forcar) => {
@@ -6085,12 +6134,12 @@ function App() {
     const pub = pubSrv && pubSrv.ok ? pubSrv.data : null;
     const temPub = !!(pub && pub.conectado && pub.config.inicioPublico !== false && (pub.equipe || []).length > 0);
     if (!pubSrv) return (<div className="app-shell boot"><Icon name="Loader2" className="spin" size={22} /><span>Carregando tarefas…</span><Styles /></div>);
-    if (temPub && !pedirLogin && !qrAlvo) return (<><InicioTarefas data={pub} semAjuda onEntrar={(id) => { if (typeof id === "string") setPendOrd(id); setPedirLogin(true); }} /><Styles /></>);
+    if (temPub && !pedirLogin && !qrAlvo) return (<><InicioTarefas data={pub} gt={pub.tarefasGt} semAjuda onEntrar={(id) => { if (typeof id === "string") setPendOrd(id); setPedirLogin(true); }} /><Styles /></>);
     return (<><ConectarTela data={data} onSondar={srvSondar} onAdotar={srvAdotar} onEnviar={srvEnviar} onImportar={srvImportar} onVoltar={temPub ? () => setPedirLogin(false) : null} /><Styles /></>);
   }
   if (!auth) {
     const temPublico = data.config?.inicioPublico !== false && (data.equipe || []).length > 0;
-    if (temPublico && !pedirLogin && !qrAlvo) return (<><InicioTarefas data={data} setData={setData} onEntrar={(id) => { if (typeof id === "string") setPendOrd(id); setPedirLogin(true); }} /><Styles /></>);
+    if (temPublico && !pedirLogin && !qrAlvo) return (<><InicioTarefas data={data} setData={setData} gt={gtLista} onEntrar={(id) => { if (typeof id === "string") setPendOrd(id); setPedirLogin(true); }} /><Styles /></>);
     return (<><LoginScreen data={data} setData={setData} onLogin={handleLogin} />{temPublico && pedirLogin && <button className="btn ghost" style={{ position: "fixed", top: 14, left: 14, zIndex: 50 }} onClick={() => setPedirLogin(false)}>← Ver tarefas sem entrar</button>}<Styles /></>);
   }
 
@@ -6143,7 +6192,7 @@ function App() {
       <main className={`main ${editando && isAdmin ? "editando" : ""} ${permClasse}`}><ValoresCtx.Provider value={verValores}>
         {permClasse && <div className="perm-aviso"><Icon name="ShieldCheck" size={14} /><span>{permClasse === "perm-ver" ? `Modo visualização: seu nível (${NIVEL_LABEL[auth.role]}) só permite consultar ${permRotulo(view)}.` : `Seu nível (${NIVEL_LABEL[auth.role]}) pode registrar e atualizar em ${permRotulo(view)}, mas não excluir.`}</span></div>}
         {view === "painel" && <Painel data={data} saindo={painelSaindo} />}
-        {view === "meudia" && <MeuDia data={data} setData={setData} auth={auth} irPara={setView} />}
+        {view === "meudia" && <MeuDia data={data} setData={setData} auth={auth} irPara={setView} gt={gtLista} />}
         {view === "tarefas" && <Tarefas nome={auth.nome} />}
         {view === "manufatura" && <Manufatura data={data} setData={setData} askDelete={askDelete} />}
         {view === "estoque" && <Estoque data={data} setData={setData} askDelete={askDelete} />}
