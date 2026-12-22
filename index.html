@@ -5220,7 +5220,23 @@ function MeuDia({ data, setData, auth, irPara, gt }) {
   const minhas = ordens.filter((o) => !me || o.responsavelId === me.id);
   const abertas = minhas.filter((o) => o.status !== "concluida");
   const atrasadas = abertas.filter((o) => computeStatus(o) === "atrasada").sort((a, b) => (a.dataFim < b.dataFim ? -1 : 1));
-  const aFazer = abertas.filter((o) => computeStatus(o) !== "atrasada").sort((a, b) => ((a.dataFim || "9") < (b.dataFim || "9") ? -1 : 1));
+  const aFazer = abertas.filter((o) => computeStatus(o) !== "atrasada" && o.status !== "em_andamento").sort((a, b) => ((a.dataFim || "9") < (b.dataFim || "9") ? -1 : 1));
+  const emProc = abertas.filter((o) => computeStatus(o) !== "atrasada" && o.status === "em_andamento").sort((a, b) => ((a.dataFim || "9") < (b.dataFim || "9") ? -1 : 1));
+  const finalizadas = minhas.filter((o) => o.status === "concluida" && o.revisadaEm).sort((a, b) => (a.revisadaEm < b.revisadaEm ? 1 : -1));
+  // tarefas do módulo Tarefas (servidor): mesmas listas, só leitura; "minhas" = meu nome como executor ou revisor; a fila aberta entra em "a fazer"
+  const norm = (x) => String(x || "").trim().toLowerCase();
+  const eu = norm(auth && auth.nome);
+  const gtTodas = (gt || []).map((t) => ({ ...t, _gt: true }));
+  const gtMeus = gtTodas.filter((t) => !eu || norm(t.executor) === eu || norm(t.revisor) === eu);
+  const gtVenc = (t) => !!t.prazo && diasAte(t.prazo) < 0;
+  const gtRev = (t) => t.status === "AGUARDANDO_REVISAO" || t.status === "APROVADA";
+  const gtFila = gtTodas.filter((t) => !t.executor && t.status === "PENDENTE" && !gtMeus.includes(t));
+  const gtFazer = [...gtMeus, ...gtFila].filter((t) => ["PENDENTE", "ATRIBUIDA"].includes(t.status) && !gtVenc(t));
+  const gtProc = gtMeus.filter((t) => ["EM_ANDAMENTO", "PAUSADA", "CORRECAO_NECESSARIA"].includes(t.status) && !gtVenc(t));
+  const gtAtraso = gtMeus.filter((t) => t.status !== "CONCLUIDA" && !gtRev(t) && gtVenc(t));
+  const gtEmRev = gtMeus.filter(gtRev);
+  const gtFinal = gtMeus.filter((t) => t.status === "CONCLUIDA");
+  const porPrazo = (a, b) => ((a.prazo || a.dataFim || "9") < (b.prazo || b.dataFim || "9") ? -1 : 1);
   const aguardMinhas = minhas.filter((o) => o.status === "concluida" && !o.revisadaEm);
   const pendentesRev = ordens.filter((o) => o.status === "concluida" && !o.revisadaEm);
   const paraRevisar = me ? pendentesRev.filter((o) => o.revisorId === me.id) : [];
@@ -5242,7 +5258,7 @@ function MeuDia({ data, setData, auth, irPara, gt }) {
   const marcos = (data.marcos || []).map((m) => ({ m, I: marcoInfo(m, ordens) })).filter(({ I }) => !I.feito && (I.nivel === "atrasado" || I.nivel === "risco" || I.nivel === "atencao" || (I.dias !== null && I.dias <= 7))).sort((a, b) => (a.m.data < b.m.data ? -1 : 1));
 
   const verEquipe = auth.role === "admin" || auth.role === "moderador"; // membro não vê atrasos da equipe nem estoque
-  const total = atrasadas.length + paraRevisar.length + insp.length + ncs.length;
+  const total = atrasadas.length + gtAtraso.length + paraRevisar.length + insp.length + ncs.length;
   const Bloco = ({ titulo, icon, cor, itens, vazio, mod, children }) => (
     <div className="panel md-bloco" data-bloco={mod}>
       <div className="panel-head"><h4 style={{ color: itens.length ? cor : undefined }}><Icon name={icon} size={15} /> {titulo}</h4><span className="md-n" style={{ background: itens.length ? cor : "var(--border)" }}>{itens.length}</span></div>
@@ -5255,6 +5271,7 @@ function MeuDia({ data, setData, auth, irPara, gt }) {
   );
   const mais = (n) => n > MD_LIM && <p className="dim small-text" style={{ margin: "4px 0 0" }}>+ {n - MD_LIM} não mostrados</p>;
   const quando = (iso) => { const n = diasAte(iso); return n < 0 ? `atrasada ${-n} dia(s)` : n === 0 ? "vence hoje" : `vence em ${n} dia(s)`; };
+  const LinhaGt = ({ t, cor }) => <Linha onClick={() => irPara("tarefas")} titulo={`${t.codigo} · ${t.titulo}`} sub={`${t.executor ? `executor ${t.executor}` : "fila aberta (qualquer um pode pegar)"}${t.revisor ? ` · revisor ${t.revisor}` : ""} · ${GT_ROTULO[t.status] || t.status} · prazo ${fd(t.prazo)}`} dir={t.status === "CONCLUIDA" ? "finalizada" : t.prazo ? quando(t.prazo) : "sem prazo"} cor={cor || "var(--dim)"} />;
   const btnVer = (o) => <button className="btn ghost small" onClick={(e) => { e.stopPropagation(); verificar(o); }}>Verificar</button>;
 
   return (
@@ -5270,13 +5287,17 @@ function MeuDia({ data, setData, auth, irPara, gt }) {
         </select>
       </div>}
       <div className="md-grid">
-        <Bloco titulo="Tarefas a fazer" icon="ClipboardList" cor="var(--b)" mod="afazer" itens={aFazer} vazio="Nenhuma tarefa em aberto para você.">
-          {aFazer.slice(0, MD_LIM).map((o) => { const dv = devolvida(o); return <Linha key={o.id} onClick={() => abreOrdem(o.id)} titulo={`${o.codigo} · ${o.produto || "sem nome"}`} sub={dv ? `devolvida por ${dv.por}: ${dv.comentario}` : `prazo ${fd(o.dataFim)} · ${progresso(o)}% pronto`} dir={o.dataFim ? quando(o.dataFim) : ""} cor={diasAte(o.dataFim) <= 2 ? "var(--y)" : "var(--dim)"} />; })}
-          {mais(aFazer.length)}
+        <Bloco titulo="Tarefas a fazer" icon="ClipboardList" cor="var(--b)" mod="afazer" itens={[...aFazer, ...gtFazer]} vazio="Nenhuma tarefa em aberto para você.">
+          {[...aFazer, ...gtFazer].sort(porPrazo).slice(0, MD_LIM).map((o) => { if (o._gt) return <LinhaGt key={"g" + o.id} t={o} />; const dv = devolvida(o); return <Linha key={o.id} onClick={() => abreOrdem(o.id)} titulo={`${o.codigo} · ${o.produto || "sem nome"}`} sub={dv ? `devolvida por ${dv.por}: ${dv.comentario}` : `prazo ${fd(o.dataFim)} · ${progresso(o)}% pronto`} dir={o.dataFim ? quando(o.dataFim) : ""} cor={diasAte(o.dataFim) <= 2 ? "var(--y)" : "var(--dim)"} />; })}
+          {mais(aFazer.length + gtFazer.length)}
         </Bloco>
-        <Bloco titulo="Tarefas atrasadas" icon="AlertTriangle" cor="var(--r)" mod="atrasadas" itens={atrasadas} vazio="Nenhuma tarefa sua atrasada.">
-          {atrasadas.slice(0, MD_LIM).map((o) => <Linha key={o.id} onClick={() => abreOrdem(o.id)} titulo={`${o.codigo} · ${o.produto || "sem nome"}`} sub={`prazo ${fd(o.dataFim)} · ${progresso(o)}% pronto`} dir={quando(o.dataFim)} cor="var(--r)" />)}
-          {mais(atrasadas.length)}
+        <Bloco titulo="Em processo" icon="Clock" cor="var(--b)" mod="emprocesso" itens={[...emProc, ...gtProc]} vazio="Nenhuma tarefa sua em andamento.">
+          {[...emProc, ...gtProc].sort(porPrazo).slice(0, MD_LIM).map((o) => { if (o._gt) return <LinhaGt key={"g" + o.id} t={o} />; const dv = devolvida(o); return <Linha key={o.id} onClick={() => abreOrdem(o.id)} titulo={`${o.codigo} · ${o.produto || "sem nome"}`} sub={dv ? `devolvida por ${dv.por}: ${dv.comentario}` : `prazo ${fd(o.dataFim)} · ${progresso(o)}% pronto`} dir={o.dataFim ? quando(o.dataFim) : ""} cor={diasAte(o.dataFim) <= 2 ? "var(--y)" : "var(--dim)"} />; })}
+          {mais(emProc.length + gtProc.length)}
+        </Bloco>
+        <Bloco titulo="Tarefas atrasadas" icon="AlertTriangle" cor="var(--r)" mod="atrasadas" itens={[...atrasadas, ...gtAtraso]} vazio="Nenhuma tarefa sua atrasada.">
+          {[...atrasadas, ...gtAtraso].sort(porPrazo).slice(0, MD_LIM).map((o) => (o._gt ? <LinhaGt key={"g" + o.id} t={o} cor="var(--r)" /> : <Linha key={o.id} onClick={() => abreOrdem(o.id)} titulo={`${o.codigo} · ${o.produto || "sem nome"}`} sub={`prazo ${fd(o.dataFim)} · ${progresso(o)}% pronto`} dir={quando(o.dataFim)} cor="var(--r)" />))}
+          {mais(atrasadas.length + gtAtraso.length)}
         </Bloco>
         <Bloco titulo="Tarefas para eu revisar" icon="ShieldCheck" cor="var(--b)" mod="revisoes" itens={paraRevisar} vazio="Nenhuma tarefa concluída esperando a sua revisão.">
           {paraRevisar.slice(0, MD_LIM).map((o) => <Linha key={o.id} onClick={() => abreOrdem(o.id)} titulo={`${o.codigo} · ${o.produto || "sem nome"}`} sub={`executor ${nomeDe(o.responsavelId)} · concluída`} acao={btnVer(o)} />)}
@@ -5287,9 +5308,13 @@ function MeuDia({ data, setData, auth, irPara, gt }) {
           {aguardEquipe.slice(0, MD_LIM).map((o) => <Linha key={o.id} onClick={() => abreOrdem(o.id)} titulo={`${o.codigo} · ${o.produto || "sem nome"}`} sub={`executor ${nomeDe(o.responsavelId)} · revisor ${o.revisorId ? nomeDe(o.revisorId) : "não definido"}`} acao={btnVer(o)} />)}
           {mais(aguardEquipe.length)}
         </Bloco>
-        <Bloco titulo="Minhas tarefas aguardando revisão" icon="Clock" cor="var(--dim)" mod="aguardMinhas" itens={aguardMinhas} vazio="Nenhuma tarefa sua esperando revisão.">
-          {aguardMinhas.slice(0, MD_LIM).map((o) => <Linha key={o.id} onClick={() => abreOrdem(o.id)} titulo={`${o.codigo} · ${o.produto || "sem nome"}`} sub={o.revisorId ? `revisor: ${nomeDe(o.revisorId)}` : "sem revisor definido"} dir="aguardando" cor="var(--dim)" />)}
-          {mais(aguardMinhas.length)}
+        <Bloco titulo="Minhas tarefas aguardando revisão" icon="Clock" cor="var(--dim)" mod="aguardMinhas" itens={[...aguardMinhas, ...gtEmRev]} vazio="Nenhuma tarefa sua esperando revisão.">
+          {[...aguardMinhas, ...gtEmRev].slice(0, MD_LIM).map((o) => (o._gt ? <LinhaGt key={"g" + o.id} t={o} /> : <Linha key={o.id} onClick={() => abreOrdem(o.id)} titulo={`${o.codigo} · ${o.produto || "sem nome"}`} sub={o.revisorId ? `revisor: ${nomeDe(o.revisorId)}` : "sem revisor definido"} dir="aguardando" cor="var(--dim)" />))}
+          {mais(aguardMinhas.length + gtEmRev.length)}
+        </Bloco>
+        <Bloco titulo="Finalizadas (já inspecionadas)" icon="Check" cor="var(--g)" mod="finalizadas" itens={[...finalizadas, ...gtFinal]} vazio="Nenhuma tarefa sua finalizada ainda.">
+          {[...finalizadas, ...gtFinal].slice(0, MD_LIM).map((o) => (o._gt ? <LinhaGt key={"g" + o.id} t={o} /> : <Linha key={o.id} onClick={() => abreOrdem(o.id)} titulo={`${o.codigo} · ${o.produto || "sem nome"}`} sub={`aprovada por ${o.revisadaPor || "—"}`} dir="finalizada" cor="var(--dim)" />))}
+          {mais(finalizadas.length + gtFinal.length)}
         </Bloco>
         <Bloco titulo="Correções pendentes comigo" icon="ClipboardList" cor="var(--y)" mod="correcoes" itens={[...insp, ...ncs]} vazio="Nenhuma inspeção ou não conformidade para você corrigir.">
           {[...insp.map((i) => <Linha key={i.id} onClick={() => irPara("qualidade")} titulo={`Inspeção · ${i.etapa || "etapa"}`} sub={i.descricao || "sem descrição"} dir="corrigir" cor="var(--y)" />), ...ncs.map((n) => <Linha key={n.id} onClick={() => irPara("qualidade")} titulo={`NC · ${n.tipo || ""}`} sub={n.descricao || "sem descrição"} dir={n.status === "em_tratamento" ? "em tratamento" : "aberta"} cor="var(--r)" />)].slice(0, MD_LIM)}
@@ -5315,31 +5340,7 @@ function MeuDia({ data, setData, auth, irPara, gt }) {
           {mais(marcos.length)}
         </Bloco>
       </div>
-      {(gt || []).length > 0 && (() => {
-        const norm = (x) => String(x || "").trim().toLowerCase();
-        const eu = norm(auth && auth.nome);
-        const meus = (gt || []).filter((t) => !eu || norm(t.executor) === eu || norm(t.revisor) === eu);
-        const fila = (gt || []).filter((t) => !t.executor && t.status === "PENDENTE");
-        const venc = (t) => t.prazo && diasAte(t.prazo) < 0;
-        const emRev = (t) => t.status === "AGUARDANDO_REVISAO" || t.status === "APROVADA";
-        const grupos = [
-          ["afazer", "A fazer", "ClipboardList", [...meus, ...fila.filter((t) => !meus.includes(t))].filter((t) => ["PENDENTE", "ATRIBUIDA"].includes(t.status) && !venc(t))],
-          ["processo", "Em processo", "Clock", meus.filter((t) => ["EM_ANDAMENTO", "PAUSADA", "CORRECAO_NECESSARIA"].includes(t.status) && !venc(t))],
-          ["atraso", "Em atraso", "AlertTriangle", meus.filter((t) => t.status !== "CONCLUIDA" && !emRev(t) && venc(t))],
-          ["revisao", "Em revisão", "ShieldCheck", meus.filter(emRev)],
-          ["final", "Finalizadas (já inspecionadas)", "Check", meus.filter((t) => t.status === "CONCLUIDA")],
-        ];
-        return (
-          <div style={{ marginTop: 14 }}>
-            <h4 className="dim small-text" style={{ margin: "0 0 8px" }}>Módulo Tarefas · o que está no seu nome</h4>
-            <div className="md-grid">
-              {grupos.map(([k, t, ic, it]) => <BlocoGt key={k} itens={it} mod={"meudia-gt-" + k} titulo={t} icone={ic} vazio="Nada aqui." onAbrir={() => irPara("tarefas")} />)}
-            </div>
-            <p className="dim small-text" style={{ margin: "6px 0 0" }}>Para criar, assumir ou revisar, abra <a href="#" onClick={(e) => { e.preventDefault(); irPara("tarefas"); }}>Tarefas</a>. Finalizadas dos últimos 30 dias.</p>
-          </div>
-        );
-      })()}
-      {(gt || []).length === 0 && <p className="dim small-text" style={{ marginTop: 14 }}>As tarefas criadas no módulo <a href="#" onClick={(e) => { e.preventDefault(); irPara("tarefas"); }}>Tarefas</a> aparecem aqui quando estiverem publicadas e no seu nome.</p>}
+      {(gt || []).length === 0 && <p className="dim small-text" style={{ marginTop: 14 }}>As tarefas do módulo <a href="#" onClick={(e) => { e.preventDefault(); irPara("tarefas"); }}>Tarefas</a> aparecem aqui junto com as da Manufatura quando o aparelho está conectado ao servidor da equipe.</p>}
     </div>
   );
 }
@@ -5576,28 +5577,31 @@ function InicioTarefas({ data, setData, onEntrar, semAjuda, gt }) {
   const fd = (iso) => (iso ? new Date(iso + "T12:00:00").toLocaleDateString("pt-BR") : "—");
   const q = busca.trim().toLowerCase();
   const passa = (o) => (area === "todas" || tagsDoResp(o).includes(area)) && (!q || `${o.codigo} ${o.produto || ""} ${nomeDe(o.responsavelId)}`.toLowerCase().includes(q));
-  const abertas = ordens.filter((o) => o.status !== "concluida" && passa(o));
-  const atrasadas = abertas.filter((o) => computeStatus(o) === "atrasada").sort((a, b) => ((a.dataFim || "9") < (b.dataFim || "9") ? -1 : 1));
-  const aFazer = abertas.filter((o) => computeStatus(o) !== "atrasada").sort((a, b) => ((a.dataFim || "9") < (b.dataFim || "9") ? -1 : 1));
-  const paraRev = ordens.filter((o) => o.status === "concluida" && !o.revisadaEm && passa(o));
   const quando = (iso) => { if (!iso) return "sem prazo"; const n = diasAte(iso); return n < 0 ? `atrasada ${-n} dia(s)` : n === 0 ? "vence hoje" : `vence em ${n} dia(s)`; };
-  const Lista = ({ titulo, icon, cor, itens, vazio, mod, sub, dir }) => (
-    <div className="panel md-bloco" data-bloco={mod}>
-      <div className="panel-head"><h4 style={{ color: itens.length ? cor : undefined }}><Icon name={icon} size={15} /> {titulo}</h4><span className="md-n" style={{ background: itens.length ? cor : "var(--border)" }}>{itens.length}</span></div>
-      {itens.length === 0 ? <p className="dim small-text" style={{ margin: 0 }}>{vazio}</p> : (
-        <div className="md-lista">
-          {itens.slice(0, 40).map((o) => (
-            <div className="md-it" key={o.id} role="button" tabIndex={0} style={{ cursor: "pointer" }} title="Entrar para abrir esta tarefa" onClick={() => onEntrar(o.id)} onKeyDown={(e) => { if (e.key === "Enter") onEntrar(o.id); }}>
-              <div className="md-tx"><b>{o.codigo} · {o.produto || "sem nome"}</b><span className="dim">{sub(o)}</span></div>
-              <span className="md-dir" style={{ color: cor }}>{dir(o)}</span>
-            </div>
-          ))}
-          {itens.length > 40 && <p className="dim small-text" style={{ margin: "4px 0 0" }}>+ {itens.length - 40} não mostradas</p>}
-        </div>
-      )}
-    </div>
-  );
   const exec = (o) => { const m = equipe.find((e) => e.id === o.responsavelId); return m ? rotuloMb(m) : "sem responsável"; };
+  const norm = (x) => String(x || "").trim().toLowerCase();
+  const tagsDoNome = (nome) => (equipe.find((e) => norm(e.nome) === norm(nome)) || {}).tags || [];
+  // Uma tarefa é uma coisa só: ordens da Manufatura e tarefas do módulo Tarefas entram na mesma lista, com os mesmos estados.
+  const GRUPOS = { atraso: ["Atrasada", "var(--r)"], processo: ["Em processo", "var(--b)"], fazer: ["A fazer", "var(--g)"], revisao: ["Em revisão", "var(--y)"] };
+  const todas = [];
+  ordens.forEach((o) => {
+    if (o.status === "concluida" && o.revisadaEm) return;
+    if (!passa(o)) return;
+    const g = o.status === "concluida" ? "revisao" : computeStatus(o) === "atrasada" ? "atraso" : o.status === "em_andamento" ? "processo" : "fazer";
+    todas.push({ k: "o" + o.id, g, codigo: o.codigo, titulo: o.produto || "sem nome", sub: g === "revisao" ? `executor ${exec(o)} · revisor ${o.revisorId ? nomeDe(o.revisorId) : "não definido"}` : `${exec(o)} · prazo ${fd(o.dataFim)} · ${progresso(o)}% pronto`, prazo: o.dataFim || "", dir: g === "revisao" ? "aguardando revisão" : quando(o.dataFim), abrir: () => onEntrar(o.id) });
+  });
+  (gt || []).forEach((t) => {
+    if (t.status === "CONCLUIDA") return;
+    if (!((area === "todas" || tagsDoNome(t.executor).includes(area)) && (!q || `${t.codigo} ${t.titulo} ${t.executor || ""} ${t.revisor || ""}`.toLowerCase().includes(q)))) return;
+    const rev = t.status === "AGUARDANDO_REVISAO" || t.status === "APROVADA";
+    const g = rev ? "revisao" : t.prazo && diasAte(t.prazo) < 0 ? "atraso" : ["EM_ANDAMENTO", "PAUSADA", "CORRECAO_NECESSARIA"].includes(t.status) ? "processo" : "fazer";
+    todas.push({ k: "g" + t.id, g, codigo: t.codigo, titulo: t.titulo, sub: `${t.executor ? `executor ${t.executor}` : "fila aberta (qualquer um pode pegar)"}${t.revisor ? ` · revisor ${t.revisor}` : ""} · ${GT_ROTULO[t.status] || t.status} · prazo ${fd(t.prazo)}`, prazo: t.prazo || "", dir: rev ? "aguardando revisão" : quando(t.prazo), abrir: () => onEntrar() });
+  });
+  const ORDEM = ["atraso", "processo", "fazer", "revisao"];
+  todas.sort((a, b) => ORDEM.indexOf(a.g) - ORDEM.indexOf(b.g) || ((a.prazo || "9") < (b.prazo || "9") ? -1 : 1));
+  const cont = (g) => todas.filter((x) => x.g === g).length;
+  const [filtro, setFiltro] = useState("todas");
+  const lista = filtro === "todas" ? todas : todas.filter((x) => x.g === filtro);
   return (
     <div className="app-shell pub-shell">
       <FundoApp vis={visCfg(cfg)} login />
@@ -5617,12 +5621,24 @@ function InicioTarefas({ data, setData, onEntrar, semAjuda, gt }) {
           </select>
           <input aria-label="Buscar tarefa ou pessoa" placeholder="Buscar tarefa ou pessoa…" value={busca} onChange={(e) => setBusca(e.target.value)} />
         </div>
-        <div className="md-grid">
-          <Lista mod="pub-afazer" titulo="Tarefas a fazer" icon="ClipboardList" cor="var(--b)" itens={aFazer} vazio="Nenhuma tarefa em aberto." sub={(o) => `${exec(o)} · prazo ${fd(o.dataFim)} · ${progresso(o)}% pronto`} dir={(o) => quando(o.dataFim)} />
-          <Lista mod="pub-atrasadas" titulo="Tarefas atrasadas" icon="AlertTriangle" cor="var(--r)" itens={atrasadas} vazio="Nenhuma tarefa atrasada." sub={(o) => `${exec(o)} · prazo ${fd(o.dataFim)} · ${progresso(o)}% pronto`} dir={(o) => quando(o.dataFim)} />
-          <Lista mod="pub-revisar" titulo="Tarefas para revisar" icon="ShieldCheck" cor="var(--y)" itens={paraRev} vazio="Nenhuma tarefa concluída esperando revisão." sub={(o) => `executor ${exec(o)} · revisor ${o.revisorId ? nomeDe(o.revisorId) : "não definido"}`} dir={() => "aguardando"} />
+        <div className="pub-chips" role="tablist" aria-label="Situação das tarefas">
+          <button type="button" role="tab" aria-selected={filtro === "todas"} data-chip="todas" className={`pub-chip${filtro === "todas" ? " on" : ""}`} onClick={() => setFiltro("todas")}>Todas <b>{todas.length}</b></button>
+          {ORDEM.map((g) => <button type="button" role="tab" aria-selected={filtro === g} key={g} data-chip={g} className={`pub-chip${filtro === g ? " on" : ""}`} style={{ "--c": GRUPOS[g][1] }} onClick={() => setFiltro(g)}>{GRUPOS[g][0]} <b>{cont(g)}</b></button>)}
         </div>
-        {(gt || []).length > 0 && <div style={{ marginTop: 14 }}><BlocoGt itens={gt} onAbrir={() => onEntrar()} mod="pub-gt" /></div>}
+        <div className="panel md-bloco" data-bloco="pub-tarefas">
+          {lista.length === 0 ? <p className="dim small-text" style={{ margin: 0 }}>{todas.length ? "Nenhuma tarefa nesta situação." : "Nenhuma tarefa em aberto."}</p> : (
+            <div className="md-lista">
+              {lista.slice(0, 80).map((x) => (
+                <div className="md-it" key={x.k} data-grupo={x.g} role="button" tabIndex={0} style={{ cursor: "pointer", borderLeft: `3px solid ${GRUPOS[x.g][1]}`, paddingLeft: 10 }} title="Entrar para abrir esta tarefa" onClick={x.abrir} onKeyDown={(e) => { if (e.key === "Enter") x.abrir(); }}>
+                  <div className="md-tx"><b>{x.codigo} · {x.titulo}</b><span className="dim">{x.sub}</span></div>
+                  <span className="pub-pill" style={{ color: GRUPOS[x.g][1], borderColor: GRUPOS[x.g][1] }}>{GRUPOS[x.g][0]}</span>
+                  <span className="md-dir" style={{ color: x.g === "atraso" ? "var(--r)" : "var(--dim)" }}>{x.dir}</span>
+                </div>
+              ))}
+              {lista.length > 80 && <p className="dim small-text" style={{ margin: "4px 0 0" }}>+ {lista.length - 80} não mostradas</p>}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -5634,6 +5650,11 @@ const PUB_CSS = `
 .pub-logo{width:46px;height:46px;object-fit:contain}
 .pub-tit{flex:1;min-width:220px}.pub-tit h1{margin:0;font-size:22px}.pub-tit p{margin:2px 0 0;font-size:12.5px}
 .pub-shell .md-filtro input{min-width:220px}
+.pub-chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.pub-chip{border:1px solid var(--border);background:rgba(255,255,255,.04);color:var(--dim);border-radius:99px;padding:6px 12px;font-size:12.5px;cursor:pointer}.pub-chip b{margin-left:4px;color:var(--c,var(--text))}
+.pub-chip.on{background:rgba(255,255,255,.12);color:var(--text);border-color:var(--c,var(--b))}
+.pub-pill{font-size:11px;font-weight:700;border:1px solid;border-radius:99px;padding:2px 8px;white-space:nowrap}
+
 `;
 
 /* ---------------- Servidor online (Google Apps Script): dados compartilhados + página pública ---------------- */
