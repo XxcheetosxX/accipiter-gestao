@@ -10,7 +10,7 @@
 <script defer src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
 <script defer src="https://unpkg.com/prop-types@15.8.1/prop-types.js"></script>
 <script defer src="https://unpkg.com/recharts@2.15.4/umd/Recharts.js"></script>
-<script defer src="app.js?v=08de2fad9d"></script>
+<script defer src="app.js?v=1c2d319393"></script>
 <style>
   html, body { margin: 0; padding: 0; }
 </style>
@@ -2377,6 +2377,7 @@ async function draw(reload){if(!S.token)return drawLogin();
   if(!reload)return render();
   const v=S.view,a=S.arg,forma=v==='nova'||v==='editar';
   if(S.v||S.users.length)render();else $('#app').innerHTML='<p class="dim" style="padding:18px">Carregando tarefas…</p>';
+  if(!S.v&&GT.pre){await GT.pre;if(GT.root&&S.v&&S.user&&S.view===v&&S.arg===a)render()} // já estava sendo buscado desde que o app abriu
   const antes=S.v,mudou=await carregar();if(!GT.root||!S.token||S.view!==v||S.arg!==a)return;
   if(!S.user){$('#app').innerHTML='<p class="dim" style="padding:18px">Não consegui falar com o servidor. <button class="btn sm" onclick="GT.draw(true)">Tentar de novo</button></p>';return}
   const intacta=v==='nova'&&!digitando()&&$('#f_titulo')&&!$('#f_titulo').value&&!F.passos.some((x)=>x.titulo||x.instrucoes);
@@ -2654,6 +2655,8 @@ async function sisCarregar(){if(S.view!=='sistema')return;if(has('admin')&&$('#d
 async function trocaSenha(){if(await act('mudarSenha',{atual:$('#pa').value,nova:$('#pn').value},'Senha alterada')){$('#pa').value='';$('#pn').value=''}}
 function vNotifs(){setTimeout(async()=>{if(S.notifs.some((n)=>!n.lida)){await api('notifRead');}},800);return `<h1>Notificações</h1><div class="card">${S.notifs.length?S.notifs.map((n)=>`<div class="diag ${n.lida?'dim':''}" ${n.taskId?`style="cursor:pointer" onclick="GT.ir('tarefa','${n.taskId}')"`:''}>${n.lida?'':'● '}${esc(n.mensagem)} <span class="dim">${fdt(n.at)}</span></div>`).join(''):'<p class="dim">Sem notificações.</p>'}</div>`}
 
+/* o app chama ao abrir: deixa o módulo carregado antes de a pessoa entrar nele */
+GT.preload=()=>{if(GT.root||S.v)return;try{S.token=sessionStorage.getItem('tk')}catch(_){}if(!S.token)return;if(restaura())return;GT.pre=carregar().catch(()=>false).then(()=>{GT.pre=null})};
 GT.mount=async(el,opts)=>{GT.root=el;GT.nomeSugerido=(opts&&opts.nome)||'';el.innerHTML='<div id="app"></div><div id="toast"></div>';
   try{S.token=sessionStorage.getItem('tk')}catch(_){}
   GT.timer=setInterval(()=>{if(GT.root&&S.token&&!GT.root.querySelector('.modalbg')&&!['nova','editar'].includes(S.view)&&!S.busy&&!S.pend&&!document.hidden)draw(true)},20000);
