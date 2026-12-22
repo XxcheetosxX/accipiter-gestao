@@ -10,7 +10,7 @@
 <script defer src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
 <script defer src="https://unpkg.com/prop-types@15.8.1/prop-types.js"></script>
 <script defer src="https://unpkg.com/recharts@2.15.4/umd/Recharts.js"></script>
-<script defer src="app.js?v=1c2d319393"></script>
+<script defer src="app.js?v=d5720899b3"></script>
 <style>
   html, body { margin: 0; padding: 0; }
 </style>
@@ -2337,7 +2337,7 @@ const hoje=()=>new Date().toISOString().slice(0,10);
 const atrasada=(t)=>t.prazo&&t.prazo<hoje()&&['CONCLUIDA','CANCELADA','APROVADA'].indexOf(t.status)<0;
 const uuid=()=>(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random());
 function toast(m,err){if(!GT.root)return;const t=$('#toast');t.innerHTML=`<div class="toast ${err?'err':''}">${esc(m)}</div>`;clearTimeout(toast.t);toast.t=setTimeout(()=>t.innerHTML='',err?6000:2800)}
-function api(action,p){return new Promise((res)=>{
+function api(action,p){if(S.como)p=Object.assign({_como:S.como},p);return new Promise((res)=>{
   const done=(r)=>{if(!r||r.ok!==true){const e=(r&&r.erro)||'Falha de comunicação.';if(/Sessão expirada|Conta inativa/.test(e)&&S.token){sair(true)}return res({ok:false,erro:e})}res(r)};
   if(!(window.google&&window.google.script&&window.google.script.run)){ // página hospedada fora do Google: fala com o servidor por HTTP
     let u='';try{u=localStorage.getItem('mfg-srv-url-v1')||''}catch(e){}u=u||window.MFG_SERVIDOR||'';
@@ -2360,9 +2360,10 @@ const PK='gt_pac';
 function aplica(d){if(!d)return false;if(d.same){S.v=d.v;return false}
   S.v=d.v;S.user=d.eu;S.users=d.users;S.tarefas=d.tarefas;S.mats=d.mats;S.notifs=d.notifs;S.fila=d.fila;S.alertas=d.alertas;S.det=Object.assign({},d.detalhes);
   if(S.view==='tarefa'&&S.arg&&S.det[S.arg])S.cur=S.det[S.arg];
+  if(S.como)return true;
   try{sessionStorage.setItem(PK,JSON.stringify(d))}catch(_){try{sessionStorage.removeItem(PK)}catch(e){}}
   return true}
-function restaura(){try{const d=JSON.parse(sessionStorage.getItem(PK)||'null');if(!d||!d.eu||String(S.token).split('.')[0]!==d.eu.id)return false;aplica(d);return true}catch(_){return false}}
+function restaura(){if(S.como)return false;try{const d=JSON.parse(sessionStorage.getItem(PK)||'null');if(!d||!d.eu||String(S.token).split('.')[0]!==d.eu.id)return false;aplica(d);return true}catch(_){return false}}
 /* busca tudo num pedido só; se nada mudou o servidor responde "same". Resposta que saiu antes de uma gravação é descartada. */
 async function carregar(){const seq=GT.seq||0,alvo=S.view==='tarefa'||S.view==='editar'?S.arg:'',tem=!alvo||!!(S.det&&S.det[alvo]);
   const r=await api('pacote',{v:tem?S.v:'',tarefa:alvo||''});if(!r.ok){if(S.token&&(!S.v||!tem))toast(r.erro,true);return false}
@@ -2657,7 +2658,7 @@ function vNotifs(){setTimeout(async()=>{if(S.notifs.some((n)=>!n.lida)){await ap
 
 /* o app chama ao abrir: deixa o módulo carregado antes de a pessoa entrar nele */
 GT.preload=()=>{if(GT.root||S.v)return;try{S.token=sessionStorage.getItem('tk')}catch(_){}if(!S.token)return;if(restaura())return;GT.pre=carregar().catch(()=>false).then(()=>{GT.pre=null})};
-GT.mount=async(el,opts)=>{GT.root=el;GT.nomeSugerido=(opts&&opts.nome)||'';el.innerHTML='<div id="app"></div><div id="toast"></div>';
+GT.mount=async(el,opts)=>{GT.root=el;GT.nomeSugerido=(opts&&opts.nome)||'';const como=(opts&&opts.como)||'';if(como!==(S.como||'')){S.como=como;GT.seq=(GT.seq||0)+1;S.v='';S.det={};S.user=null;S.users=[];S.tarefas=[];S.mats=[];S.notifs=[];S.fila=[];S.alertas=[];S.cur=null;S.view='painel';S.arg=null;S.filtro='todas'}el.innerHTML='<div id="app"></div><div id="toast"></div>';
   try{S.token=sessionStorage.getItem('tk')}catch(_){}
   GT.timer=setInterval(()=>{if(GT.root&&S.token&&!GT.root.querySelector('.modalbg')&&!['nova','editar'].includes(S.view)&&!S.busy&&!S.pend&&!document.hidden)draw(true)},20000);
   if(S.token){restaura();return draw(true)}drawLogin()};
