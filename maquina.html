@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Accipiter · Máquina de corte</title>
+<!-- Página leve para computador antigo: sem bibliotecas, sem animação, JavaScript de 2009. -->
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0a1b20;color:#e9f2f4;font:16px/1.45 "Segoe UI",Tahoma,Arial,sans-serif}
+.topo{background:#030b0e;border-bottom:1px solid #21424d;padding:12px 18px;overflow:hidden}
+.topo b{font-size:18px}.topo .dir{float:right}
+.meio{max-width:1000px;margin:0 auto;padding:18px}
+button,.bt{font:inherit;background:#123038;color:#e9f2f4;border:1px solid #2d5a66;border-radius:6px;padding:10px 16px;cursor:pointer;text-decoration:none;display:inline-block}
+button:hover,.bt:hover{border-color:#2fc0d2}
+.p{background:#2fc0d2;color:#04181c;border-color:#2fc0d2;font-weight:bold}
+button[disabled]{opacity:.55;cursor:default}
+input[type=text],input[type=password]{font:inherit;width:100%;padding:11px;border:1px solid #2d5a66;border-radius:6px;background:#030b0e;color:#e9f2f4}
+label{display:block;margin:12px 0 4px;color:#97b0b8}
+.login{max-width:380px;margin:40px auto;background:#0e2429;border:1px solid #21424d;border-radius:10px;padding:22px}
+.login h1{margin:0 0 6px;font-size:22px}.login button{width:100%;margin-top:18px}
+.abas{margin-bottom:16px}.abas button{margin-right:8px}.abas .on{border-color:#2fc0d2;color:#2fc0d2}
+.t{background:#0e2429;border:1px solid #21424d;border-radius:10px;padding:14px 18px;margin-bottom:16px}
+.t h2{margin:0;font-size:19px}.f{color:#97b0b8;font-size:14px}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+td{padding:12px 8px;border-top:1px solid #21424d;vertical-align:middle}
+td.q{width:84px;font-size:27px;font-weight:bold;text-align:center;line-height:1.1}td.q small{display:block;font-size:12px;font-weight:normal;color:#97b0b8}
+td.n b{font-size:17px}td.a{width:150px;text-align:right}td.a button,td.a .bt{width:130px;text-align:center}
+.av{color:#ffb300}.ok{color:#3ed598}.er{color:#ff7a88}
+.msg{padding:12px 16px;border-radius:8px;border:1px solid #3ed598;margin-bottom:14px;background:#0e2429}.msg.er{border-color:#ff7a88}
+.cam{margin:12px 0}.cam a{color:#2fc0d2}
+.pl{margin:12px 0;padding:12px 14px;border:1px solid #2fc0d2;border-radius:8px;background:#123038}.pl td.a button{width:auto}
+.ck{display:block;margin:8px 0 0;color:#e9f2f4;font-size:14px}
+</style>
+</head>
+<body>
+<div class="topo"><span class="dir" id="quem"></span><b>Accipiter · Máquina de corte</b></div>
+<div class="meio"><div id="msg"></div><div id="tela"><p>Abrindo…</p></div></div>
+<noscript><p style="padding:18px">Ative o JavaScript neste navegador para usar esta página.</p></noscript>
+<script src="config.js"></script>
+<script>
+(function () {
+  var tk = '', eu = '', aba = 'cortar', L = [], cam = [], itens = null, semPasta = false, busca = '', vez = 0, ultimo = new Date().getTime();
+  var PARADO = 20 * 60000; // sai sozinho depois de 20 min sem uso
+  function $(i) { return document.getElementById(i); }
+  function e(s) { return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function msg(t, erro) { $('msg').innerHTML = t ? '<div class="msg' + (erro ? ' er' : '') + '">' + e(t) + '</div>' : ''; if (t && window.scrollTo) window.scrollTo(0, 0); }
+  function guarda(v) { try { if (v) sessionStorage.setItem('mq_tk', v); else sessionStorage.removeItem('mq_tk'); } catch (x) {} }
+  function api(fn, p, cb) {
+    var x = new XMLHttpRequest(), fim = false, meu = tk;
+    function volta(r) { if (fim) return; fim = true; if (!r || r.ok !== true) { var m = (r && r.erro) || 'Sem conexão com o servidor. Confira a internet e tente de novo.'; if (tk && meu === tk && /Sessão expirada|Conta inativa/.test(m)) { sair(); msg('Sua sessão acabou. Entre de novo.', true); return; } cb(null, m); } else cb(r.data); }
+    x.onreadystatechange = function () { if (x.readyState !== 4) return; var r = null; try { r = JSON.parse(x.responseText); } catch (z) {} volta(r); };
+    x.open('POST', window.MFG_SERVIDOR, true); x.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');
+    x.send(JSON.stringify({ action: 'api', fn: fn, token: tk, p: p || {} }));
+  }
+  function dia(d) { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(d || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+  function tam(b) { return !b ? '' : b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1).replace('.', ',') + ' MB'; }
+  function liso(x) { x = String(x).toLowerCase(); var de = 'áàâãäéèêëíìîïóòôõöúùûüçñ', pa = 'aaaaaeeeeiiiiooooouuuucn', o = '', i, k; for (i = 0; i < x.length; i++) { k = de.indexOf(x.charAt(i)); o += k < 0 ? x.charAt(i) : pa.charAt(k); } return o.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40); }
+  function salva(d, nome) {
+    var s = atob(d.b64), n = s.length, u = new Uint8Array(n), i, b, a, url; for (i = 0; i < n; i++) u[i] = s.charCodeAt(i);
+    b = new Blob([u], { type: d.tipo || 'application/octet-stream' });
+    if (window.navigator.msSaveOrOpenBlob) { window.navigator.msSaveOrOpenBlob(b, nome); return; }
+    url = (window.URL || window.webkitURL).createObjectURL(b); a = document.createElement('a'); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(function () { (window.URL || window.webkitURL).revokeObjectURL(url); }, 60000);
+  }
+  function espera(b, t) { var o = b.innerHTML; b.disabled = true; b.innerHTML = t; return function () { b.disabled = false; b.innerHTML = o; }; }
+
+  function telaLogin() {
+    $('quem').innerHTML = '';
+    $('tela').innerHTML = '<form class="login" id="fl"><h1>Entrar</h1><div class="f">Use o mesmo usuário e senha do app. Não precisa do Gmail.</div><label for="u">Usuário ou nome completo</label><input type="text" id="u" autocomplete="off" autocapitalize="none"><label for="s">Senha</label><input type="password" id="s" autocomplete="off"><button class="p" id="be" type="submit">Entrar</button></form>';
+    $('u').focus();
+    $('fl').onsubmit = function () {
+      var v = espera($('be'), 'Entrando…'); msg('');
+      api('login', { nome: $('u').value, senha: $('s').value }, function (d, er) { if (er) { v(); $('s').value = ''; msg(er, true); return; } tk = d.token; eu = d.user.nome; guarda(tk); abre(); });
+      return false;
+    };
+  }
+  function sair() { tk = ''; eu = ''; L = []; cam = []; itens = null; guarda(''); msg(''); telaLogin(); }
+  function topo() { $('quem').innerHTML = e(eu) + ' &nbsp;<button id="bs">Sair</button>'; $('bs').onclick = sair; }
+  function abas(h) {
+    $('tela').innerHTML = '<div class="abas"><button id="a1" class="' + (aba === 'cortar' ? 'on' : '') + '">Peças para cortar</button><button id="a2" class="' + (aba === 'arq' ? 'on' : '') + '">Arquivos da equipe</button><button id="a3">Atualizar</button></div>' + h;
+    $('a1').onclick = function () { aba = 'cortar'; msg(''); abre(); }; $('a2').onclick = function () { aba = 'arq'; msg(''); pasta(null); }; $('a3').onclick = function () { msg(''); if (aba === 'cortar') abre(); else recarrega(); };
+  }
+  function abre() {
+    aba = 'cortar'; var k = ++vez; if (!L.length) abas('<p class="f">Procurando as peças…</p>');
+    api('corteLista', {}, function (d, er) { if (k !== vez) return; if (er) { msg(er, true); abas(''); return; } eu = d.nome; L = d.tarefas; topo(); pintaL(); });
+  }
+  function pintaL() {
+    var h = '', i, j, t, c, bt; if (!L.length) h = '<div class="t">Nenhuma tarefa com peças para cortar agora.</div>';
+    for (i = 0; i < L.length; i++) {
+      t = L[i]; h += '<div class="t"><h2>' + e(t.titulo) + '</h2><div class="f">' + e(t.codigo) + ' · ' + (t.meu ? 'com você' : t.executor ? 'com ' + e(t.executor) : 'ninguém pegou ainda') + (t.prazo ? ' · prazo ' + dia(t.prazo) : '') + '</div>' + plano(t, i) + '<table>';
+      for (j = 0; j < t.pecas.length; j++) {
+        c = t.pecas[j]; bt = 'data-t="' + i + '" data-c="' + j + '"';
+        h += '<tr><td class="q">' + e(String(c.qtd).replace('.', ',')) + '<small>' + (c.qtd === 1 ? 'peça' : 'peças') + '</small></td><td class="n"><b>' + e(c.nome) + '</b>' + (c.material ? '<br>' + e(c.material) : '') + (c.obs ? '<br><span class="av">' + e(c.obs) + '</span>' : '') + '<br><span class="f">' + e(c.arqNome) + (c.ver > 1 ? ' · versão ' + c.ver : '') + '</span>'
+          + (c.antes.length ? '<br><span class="av">Arquivo trocado' + (c.trocadoPor ? ' por ' + e(c.trocadoPor) : '') + (c.trocadoEm ? ' em ' + dia(c.trocadoEm) : '') + '. Não use o antigo' + (c.antes[c.antes.length - 1] !== c.arqNome ? ': ' + e(c.antes[c.antes.length - 1]) : '') + '.</span>' : '') + (c.feito ? '<br><span class="ok">Já cortada</span>' : '') + '</td><td class="a">'
+          + (c.baixa ? '<button class="' + (c.feito ? '' : 'p') + '" data-f="baixa" ' + bt + '>Baixar</button>' : c.pasta ? '<button class="p" data-f="pasta" ' + bt + '>Abrir pasta</button>' : '<a class="bt p" href="' + e(c.link) + '" target="_blank" rel="noopener">Abrir link</a>')
+          + (t.pode ? '<label class="ck"><input type="checkbox" data-f="feito" ' + bt + (c.feito ? ' checked' : '') + '> Cortada</label>' : '') + '</td></tr>';
+      }
+      h += '</table></div>';
+    }
+    abas(h);
+  }
+  /* chapas já montadas: o que separar e o arquivo de cada uma */
+  function plano(t, i) {
+    var c = t.corte, h, k, g; if (!c) return ''; if (c.velho) return '<p class="av">As peças mudaram depois do plano de corte. Não corte por chapa montada antiga: peça para calcular de novo.</p>';
+    h = '<div class="pl"><b>Separe: '; for (k = 0; k < c.grupos.length; k++) h += (k ? ' + ' : '') + c.grupos[k].n + ' × ' + e(c.grupos[k].nome); h += '</b><table>';
+    for (k = 0; k < c.chapas.length; k++) { g = c.chapas[k]; h += '<tr><td class="n"><b>' + e(g.nome) + '</b><br><span class="f">' + g.pecas + (g.pecas === 1 ? ' peça' : ' peças') + '</span>' + (g.vezes > 1 ? ' <span class="av">· cortar ' + g.vezes + ' chapas iguais</span>' : '') + '</td><td class="a" style="width:300px"><button data-f="vechapa" data-t="' + i + '" data-c="0" data-i="' + k + '">Ver desenho</button> <button class="p" data-f="chapa" data-t="' + i + '" data-c="0" data-i="' + k + '">Baixar chapa</button></td></tr>'; }
+    return h + '</table><div id="ds' + i + '"></div><div class="f">A chapa montada já traz as peças arrumadas. Se usar ela, não baixe as peças de baixo.</div></div>';
+  }
+  function desenho(d) {
+    var c = Number(d.c), l = Number(d.l), fs = Math.max(5, Math.min(l * 0.13, c * 0.022)), o, i, p; if (!(c > 0) || !(l > 0)) return '';
+    o = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + c + ' ' + l + '" width="100%" style="display:block;margin:10px 0;max-height:420px"><rect x="0" y="0" width="' + c + '" height="' + l + '" fill="#ead9b0"/>';
+    for (i = 0; i < d.p.length; i++) { p = d.p[i]; if (!/^[MLZ0-9. \-]*$/.test(String(p.d))) continue; o += '<path d="' + p.d + '" fill="' + (p.v ? '#f0a63a' : '#35b3c4') + '" fill-rule="evenodd" stroke="#0b2a31" stroke-width="' + c * 0.0011 + '"/><text x="' + Number(p.x) + '" y="' + (l - Number(p.y) + fs * 0.35) + '" font-size="' + fs + '" text-anchor="middle" fill="#04181c" stroke="' + (p.v ? '#f0a63a' : '#35b3c4') + '" stroke-width="' + fs * 0.28 + '" paint-order="stroke">' + e(String(p.n).slice(0, Math.max(3, Math.floor(p.w / (fs * 0.62))))) + '</text>'; }
+    return o + '</svg><div class="f">Azul: peça normal. Laranja: peça emborcada.</div>';
+  }
+  function chapa(b, t, k) { var v = espera(b, 'Baixando…'); msg(''); api('planoBaixa', { id: t.id, n: k }, function (d, er) { v(); if (er) { msg(er, true); return; } salva(d, d.nome); msg('Baixado: ' + d.nome + '.' + (t.corte.chapas[k].vezes > 1 ? ' Corte ' + t.corte.chapas[k].vezes + ' chapas iguais.' : '')); }); }
+  function vechapa(b, t, ti, k) { var v = espera(b, 'Abrindo…'); api('planoLe', { id: t.id }, function (d, er) { v(); if (er) { msg(er, true); return; } var x = $('ds' + ti); if (x) x.innerHTML = '<br><b>' + e(t.corte.chapas[k].nome) + '</b>' + desenho(d[k]); }); }
+  function baixa(b, t, c) {
+    var v = espera(b, 'Baixando…'); msg('');
+    api('arqBaixa', { id: t.id, peca: c.id }, function (d, er) {
+      v(); if (er) { msg(er, true); return; } var x = (/\.[a-z0-9]{1,6}$/i.exec(d.nome) || [''])[0], n = t.codigo + '_' + (liso(c.nome) || 'peca') + '_' + String(c.qtd).replace('.', ',') + 'x_v' + c.ver + x;
+      salva(d, n); msg('Baixado: ' + n + '. Corte ' + c.qtd + (c.qtd === 1 ? ' peça' : ' peças') + (c.material ? ' em ' + c.material : '') + '.'); api('pecaMarca', { id: t.id, peca: c.id, baixou: 1 }, function () {});
+    });
+  }
+  function feito(ck, t, c) { ck.disabled = true; api('pecaMarca', { id: t.id, peca: c.id, feito: ck.checked, ver: c.ver }, function (d, er) { ck.disabled = false; if (er) { ck.checked = !ck.checked; msg(er, true); return; } c.feito = ck.checked; pintaL(); }); }
+
+  function recarrega() { var u = cam[cam.length - 1]; if (u) { cam.pop(); pasta(u, true); } else pasta(null, true); }
+  function pasta(p, fresco) {
+    aba = 'arq'; busca = ''; if (p) cam.push(p); else cam = []; itens = null; var k = ++vez; pintaA('Abrindo a pasta…');
+    api('arqLista', { id: p ? p.id : '', s: p ? p.s : '', fresco: fresco ? 1 : 0 }, function (d, er) { if (k !== vez) return; if (er) { msg(er, true); itens = []; pintaA(); return; } semPasta = !!d.semPasta; itens = d.itens || []; pintaA(); });
+  }
+  function procura() {
+    var q = $('q').value, k; if (q.replace(/\s/g, '').length < 2) { pasta(null); return; } busca = q; itens = null; k = ++vez; pintaA('Procurando…'); msg('');
+    api('arqBusca', { q: q }, function (d, er) { if (k !== vez) return; if (er) { msg(er, true); itens = []; } else itens = d.itens || []; pintaA(); });
+  }
+  function pintaA(esp) {
+    var h, i, f; if (semPasta) { abas('<div class="t">O administrador ainda não escolheu a pasta da equipe.</div>'); return; }
+    h = '<form id="fb"><input type="text" id="q" style="width:auto;max-width:60%" value="' + e(busca) + '"> <button type="submit">Buscar arquivo</button></form><div class="cam"><a href="#" data-f="cam" data-i="-1">Pasta da equipe</a>';
+    if (busca) h += ' › busca'; else for (i = 0; i < cam.length; i++) h += ' › ' + (i === cam.length - 1 ? '<b>' + e(cam[i].nome) + '</b>' : '<a href="#" data-f="cam" data-i="' + i + '">' + e(cam[i].nome) + '</a>');
+    h += '</div><div class="t">'; if (esp) h += esp; else if (!itens.length) h += busca ? 'Nada com esse nome.' : 'Pasta vazia.'; else {
+      h += '<table style="margin-top:0">'; for (i = 0; i < itens.length; i++) { f = itens[i]; h += '<tr><td class="n"><b>' + e(f.nome) + '</b><br><span class="f">' + (f.pasta ? 'pasta' : tam(f.tam) + (f.mod ? ' · alterado em ' + dia(f.mod) : '')) + (f.onde ? ' · em ' + e(f.onde) : '') + '</span></td><td class="a"><button class="' + (f.pasta ? '' : 'p') + '" data-f="' + (f.pasta ? 'entra' : 'pega') + '" data-i="' + i + '">' + (f.pasta ? 'Abrir' : 'Baixar') + '</button></td></tr>'; } h += '</table>'; }
+    abas(h + '</div>'); $('fb').onsubmit = function () { procura(); return false; };
+  }
+  $('tela').onclick = function (ev) {
+    ev = ev || window.event; var b = ev.target || ev.srcElement, f = b.getAttribute && b.getAttribute('data-f'), t, c, i, v; if (!f) return true; i = Number(b.getAttribute('data-i'));
+    if (b.hasAttribute('data-t')) { t = L[Number(b.getAttribute('data-t'))]; c = t.pecas[Number(b.getAttribute('data-c'))]; }
+    if (f === 'chapa') chapa(b, t, i); else if (f === 'vechapa') vechapa(b, t, Number(b.getAttribute('data-t')), i); else if (f === 'baixa') baixa(b, t, c); else if (f === 'feito') { feito(b, t, c); return true; } else if (f === 'pasta') { cam = []; pasta({ id: c.pasta, s: c.pastaS, nome: c.arqNome }); }
+    else if (f === 'cam') { if (i < 0) pasta(null); else { v = cam[i]; cam = cam.slice(0, i); pasta(v); } } else if (f === 'entra') { v = itens[i]; if (busca) cam = []; pasta({ id: v.id, s: v.s, nome: v.nome }); }
+    else if (f === 'pega') { v = espera(b, 'Baixando…'); msg(''); api('arqBaixa', { arq: itens[i].id, s: itens[i].s }, function (d, er) { v(); if (er) { msg(er, true); return; } salva(d, d.nome); msg('Baixado: ' + d.nome); }); }
+    return false;
+  };
+  document.onmousemove = document.onkeydown = document.onclick = function () { ultimo = new Date().getTime(); };
+  setInterval(function () { if (tk && new Date().getTime() - ultimo > PARADO) { sair(); msg('Saí da sua conta depois de 20 minutos parado.'); } }, 30000);
+  if (!window.MFG_SERVIDOR) { $('tela').innerHTML = '<p class="er">Servidor não configurado.</p>'; return; }
+  try { tk = sessionStorage.getItem('mq_tk') || ''; } catch (x) {}
+  if (tk) { topo(); abre(); } else telaLogin();
+})();
+</script>
+</body>
+</html>
