@@ -11,7 +11,7 @@
 <script defer src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
 <script defer src="https://unpkg.com/prop-types@15.8.1/prop-types.js"></script>
 <script defer src="https://unpkg.com/recharts@2.15.4/umd/Recharts.js"></script>
-<script defer src="app.js?v=aa10580d55"></script>
+<script defer src="app.js?v=0532e6aad2"></script>
 <style>
   html, body { margin: 0; padding: 0; background: #030b0e; color-scheme: dark; }
 </style>
@@ -2391,7 +2391,6 @@ function guardaTela(){if(S.como||S.tela)return;try{if(['nova','editar','painel']
 function voltaTela(){if(GT.voltou||S.como)return;GT.voltou=true;try{const t=JSON.parse(sessionStorage.getItem('gt_tela')||'null');if(t&&S.view==='painel'&&t[0]===String(S.token).split('.')[0]){S.view=t[1];S.arg=t[2]}}catch(_){}}
 GT.lista=()=>{GT.voltou=true;if(S.view==='tarefa'||S.view==='sistema'||S.view==='notifs'){S.view='tarefas';S.arg=null;S.cur=null;S.fEsc=0;if(GT.root&&S.token)draw(true)}};
 const gTarOk=()=>!S.user||gTar();
-GT.semPasta=async()=>{if(!S.token){try{S.token=sessionStorage.getItem('tk')||''}catch(_){}}if(!S.token)return null;const r=await api('arqLista',{});return r.ok?!!r.data.semPasta:null};
 GT.novaCom=(n)=>{GT.nova=n;GT.voltou=true};
 GT.abre=(id)=>{GT.quer=id;GT.voltou=true;if(GT.root&&S.token)draw(true)};
 async function draw(reload){if(!S.token)return drawLogin();
