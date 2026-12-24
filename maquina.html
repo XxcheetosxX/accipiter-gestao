@@ -135,7 +135,11 @@ td.n b{font-size:17px}td.a{width:150px;text-align:right}td.a button,td.a .bt{wid
     api('arqBusca', { q: q }, function (d, er) { if (k !== vez) return; if (er) { msg(er, true); itens = []; } else itens = d.itens || []; pintaA(); });
   }
   function pintaA(esp) {
-    var h, i, f; if (semPasta) { abas('<div class="t">O administrador ainda não escolheu a pasta da equipe.</div>'); return; }
+    var h, i, f; if (semPasta) {
+      abas('<form class="t" id="fp"><h2>Falta colocar o link da pasta do Drive</h2><div class="f">Administrador: abra no Google Drive a pasta dos desenhos, copie o link e cole aqui. É só uma vez, e vale para todos.</div><p><label for="lp">Link da pasta</label><input type="text" id="lp" autocomplete="off" placeholder="https://drive.google.com/drive/folders/..."></p><button class="p" id="bp" type="submit">Usar esta pasta</button><div class="f" style="margin-top:12px">Não é administrador? Peça para ele colocar o link. As peças das tarefas já funcionam sem isso.</div></form>');
+      $('fp').onsubmit = function () { var v = espera($('bp'), 'Conferindo a pasta…'); msg(''); api('arqConfig', { link: $('lp').value }, function (d, er) { if (er) { v(); msg(/^Só o administrador/.test(er) ? 'Só o administrador pode colocar o link da pasta.' : er, true); return; } semPasta = false; msg('Pasta escolhida: ' + d.nome + '.'); pasta(null, true); }); return false; };
+      return;
+    }
     h = '<form id="fb"><input type="text" id="q" style="width:auto;max-width:60%" value="' + e(busca) + '"> <button type="submit">Buscar arquivo</button></form><div class="cam"><a href="#" data-f="cam" data-i="-1">Pasta da equipe</a>';
     if (busca) h += ' › busca'; else for (i = 0; i < cam.length; i++) h += ' › ' + (i === cam.length - 1 ? '<b>' + e(cam[i].nome) + '</b>' : '<a href="#" data-f="cam" data-i="' + i + '">' + e(cam[i].nome) + '</a>');
     h += '</div><div class="t">'; if (esp) h += esp; else if (!itens.length) h += busca ? 'Nada com esse nome.' : 'Pasta vazia.'; else {

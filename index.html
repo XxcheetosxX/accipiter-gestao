@@ -11,7 +11,7 @@
 <script defer src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
 <script defer src="https://unpkg.com/prop-types@15.8.1/prop-types.js"></script>
 <script defer src="https://unpkg.com/recharts@2.15.4/umd/Recharts.js"></script>
-<script defer src="app.js?v=54afb179d9"></script>
+<script defer src="app.js?v=aa10580d55"></script>
 <style>
   html, body { margin: 0; padding: 0; background: #030b0e; color-scheme: dark; }
 </style>
@@ -2391,6 +2391,7 @@ function guardaTela(){if(S.como||S.tela)return;try{if(['nova','editar','painel']
 function voltaTela(){if(GT.voltou||S.como)return;GT.voltou=true;try{const t=JSON.parse(sessionStorage.getItem('gt_tela')||'null');if(t&&S.view==='painel'&&t[0]===String(S.token).split('.')[0]){S.view=t[1];S.arg=t[2]}}catch(_){}}
 GT.lista=()=>{GT.voltou=true;if(S.view==='tarefa'||S.view==='sistema'||S.view==='notifs'){S.view='tarefas';S.arg=null;S.cur=null;S.fEsc=0;if(GT.root&&S.token)draw(true)}};
 const gTarOk=()=>!S.user||gTar();
+GT.semPasta=async()=>{if(!S.token){try{S.token=sessionStorage.getItem('tk')||''}catch(_){}}if(!S.token)return null;const r=await api('arqLista',{});return r.ok?!!r.data.semPasta:null};
 GT.novaCom=(n)=>{GT.nova=n;GT.voltou=true};
 GT.abre=(id)=>{GT.quer=id;GT.voltou=true;if(GT.root&&S.token)draw(true)};
 async function draw(reload){if(!S.token)return drawLogin();
@@ -2669,7 +2670,7 @@ async function drVai(id,s,nomeP,n){const k=++DR.seq,cx=drAlvo(),qi=cx&&cx.queryS
 async function drBusca(q){DR.q=q;const k=++DR.seq;if(q.trim().length<2){DR.busca=false;const u=DR.cam[DR.cam.length-1];DR.itens=DR.cache[u?u.id:'raiz']||null;if(!DR.itens){const cam=DR.cam.slice(0,-1);if(u){DR.cam=cam;return drVai(u.id,u.s,u.nome)}return drVai(null)}return drPinta()}
   DR.busca=true;DR.itens=null;DR.erro='';drPinta();await new Promise((r)=>setTimeout(r,450));if(k!==DR.seq)return;const r=await api('arqBusca',{q});if(k!==DR.seq)return;if(!r.ok){DR.erro=r.erro;DR.itens=[]}else{DR.itens=r.data.itens||[];DR.parcial=r.data.parcial}drPinta()}
 function drPinta(){const e=drAlvo();if(!e)return;const pick=!!e.closest('.modal')&&e.dataset.pick==='1',lista=e.querySelector('.dr-l'),cam=e.querySelector('.dr-c');if(!lista)return;
-  if(DR.semPasta){const tp=GT.root.querySelector('#drtp');if(tp)tp.remove();e.innerHTML=has('admin')?`<div class="card"><h2>Escolha a pasta da equipe</h2><p>Abra no Google Drive a pasta onde ficam os desenhos, copie o link e cole aqui. Tudo o que estiver nela aparece para a equipe baixar pelo app, sem Gmail.</p><p class="dim">Escolha só a pasta dos desenhos, e não o Drive inteiro.</p><div class="row"><input id="drl" placeholder="https://drive.google.com/drive/folders/…" style="flex:1 1 260px"><button class="btn pri" onclick="GT.drConfig(this)">Usar esta pasta</button></div></div>`:'<div class="card"><p>O administrador ainda não escolheu a pasta da equipe.</p></div>';return}
+  if(DR.semPasta){const tp=GT.root.querySelector('#drtp');if(tp)tp.remove();e.innerHTML=has('admin')?`<div class="card"><h2>Escolha a pasta da equipe</h2><p>Abra no Google Drive a pasta onde ficam os desenhos, copie o link e cole aqui. Tudo o que estiver nela aparece para a equipe baixar pelo app, sem Gmail.</p><p class="dim">Escolha só a pasta dos desenhos, e não o Drive inteiro. A pasta precisa estar na conta Google que criou o sistema, ou compartilhada com ela.</p><div class="row"><input id="drl" aria-label="Link da pasta do Drive" placeholder="https://drive.google.com/drive/folders/…" style="flex:1 1 260px"><button class="btn pri" onclick="GT.drConfig(this)">Usar esta pasta</button></div></div>`:'<div class="card"><p>O administrador ainda não escolheu a pasta da equipe.</p></div>';return}
   cam.innerHTML=DR.busca?`Resultado da busca <button class="dr-b" onclick="GT.drBusca('');this.closest('#dr').querySelector('.dr-q').value=''">limpar</button>`:[`<button class="dr-b" onclick="GT.drVai(null)">${esc(DR.raiz||'Pasta da equipe')}</button>`].concat(DR.cam.map((c,i)=>i===DR.cam.length-1?`<b>${esc(c.nome)}</b>`:`<button class="dr-b" onclick="GT.drVai('${c.id}','${c.s}','',${i})">${esc(c.nome)}</button>`)).join(' <span class="dim">›</span> ');
   lista.innerHTML=DR.erro?`<p class="red" style="padding:12px 4px">${esc(DR.erro)}</p>`:!DR.itens?`<p class="dim" style="padding:12px 4px">${DR.busca?'Procurando…':'Abrindo a pasta…'}</p>`:!DR.itens.length?`<p class="dim" style="padding:12px 4px">${DR.busca?'Nada com esse nome na pasta da equipe.':'Pasta vazia.'}</p>`:
    DR.itens.map((f,i)=>f.pasta?`<button type="button" class="dr-i" onclick="GT.drAbre(${i})"><span class="dr-ic">${ICP}</span><span class="dr-n"><b>${esc(f.nome)}</b>${f.onde?`<small>em ${esc(f.onde)}</small>`:''}</span><span class="dim">abrir</span></button>`:
