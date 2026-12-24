@@ -11,7 +11,7 @@
 <script defer src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
 <script defer src="https://unpkg.com/prop-types@15.8.1/prop-types.js"></script>
 <script defer src="https://unpkg.com/recharts@2.15.4/umd/Recharts.js"></script>
-<script defer src="app.js?v=0532e6aad2"></script>
+<script defer src="app.js?v=21e23fa507"></script>
 <style>
   html, body { margin: 0; padding: 0; background: #030b0e; color-scheme: dark; }
 </style>
@@ -2395,7 +2395,7 @@ GT.novaCom=(n)=>{GT.nova=n;GT.voltou=true};
 GT.abre=(id)=>{GT.quer=id;GT.voltou=true;if(GT.root&&S.token)draw(true)};
 async function draw(reload){if(!S.token)return drawLogin();
   if(GT.quer){S.view='tarefa';S.arg=GT.quer;S.cur=(S.det&&S.det[GT.quer])||null;GT.quer=null;reload=true;guardaTela();window.scrollTo(0,0)}
-  if(GT.nova&&!S.tela){const n=GT.nova;GT.nova=null;if(gTarOk()){S.view='nova';S.arg=null;setF({passos:[{titulo:'Cortar as peças',instrucoes:'',check:'Versão do desenho conferida\nQuantidade conferida'}],materiais:[],refs:[],previsto:[],pecas:n.pecas,plano:n.plano||null,_novo:true});F.planoDe=pcBase();S.cur={titulo:n.titulo||''};window.scrollTo(0,0)}else setTimeout(()=>toast('Só a gestão cria tarefas.',true),300)}
+  if(GT.nova&&!S.tela){const n=GT.nova;GT.nova=null;if(gTarOk()){S.view='nova';S.arg=null;setF({passos:n.passos||[{titulo:'Cortar as peças',instrucoes:'',check:'Versão do desenho conferida\nQuantidade conferida'}],materiais:[],refs:[],previsto:[],pecas:n.pecas,plano:n.plano||null,_novo:true});F.planoDe=pcBase();S.cur={titulo:n.titulo||'',descricao:n.descricao||''};window.scrollTo(0,0)}else setTimeout(()=>toast('Só a gestão cria tarefas.',true),300)}
   if(S.tela)S.view=S.tela;else if(S.view==='arquivos')S.view='painel';
   if(S.simples&&S.view==='painel')S.view='tarefas';
   if(!reload)return render();
@@ -2546,6 +2546,7 @@ function vTarefa(){const t=S.cur;if(!t||t.id!==S.arg){S.cur=null;const l=S.taref
   ${blk('Descrição',t.descricao)}${blk('Objetivo',t.objetivo)}${blk('Motivo',t.motivo)}${blk('Critérios de aceitação',t.criterios)}${blk('Ferramentas',t.ferramentas)}${t.seguranca?`<h3>Segurança</h3><p class="warn" style="white-space:pre-wrap;margin:0">${esc(t.seguranca)}</p>`:''}${blk('Riscos',t.riscos)}${blk('Notas',t.notas)}
   ${refs.length?`<h3>Referências</h3><div class="thumbs">${refs.map((a)=>thumb(a)).join('')}</div>`:''}</div>
   <div class="row" style="margin-bottom:12px">${ac.join('')}</div>
+  ${vComo(t)}
   ${vPecas(t)}
   ${vMaterial(t)}
   ${t.materiais&&t.materiais.length?`<div class="card"><h2>Materiais</h2><table>${t.materiais.map((m)=>{const mt=S.mats.find((x)=>x.id===m.materialId)||{nome:'?',unidade:'',qtd:0};const usado=(t.consumos||[]).filter((c)=>c.materialId===m.materialId).reduce((s,c)=>s+c.qtd,0);
@@ -2914,6 +2915,12 @@ function xPlano(){mApaga('Tirar o plano de corte?','As peças continuam na taref
 /* material do estoque: previsto e usado */
 const optRec=(sel)=>`<option value="">Escolha o material</option>`+estq().slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR',{numeric:true})).map((r)=>`<option value="${esc(r.id)}" ${r.id===sel?'selected':''}>${esc(r.nome)} (tem ${nb(r.estoqueAtual)} ${esc(r.unidade||'')})</option>`).join('');
 function planejado(t){const o={};(t.previsto||[]).forEach((x)=>{o[x.rec]={rec:x.rec,nome:x.nome,qtd:x.qtd}});if(t.corte)t.corte.grupos.forEach((g)=>{o[g.rec]={rec:g.rec,nome:g.nome,qtd:0}});if(t.corte)t.corte.grupos.forEach((g)=>{o[g.rec].qtd+=g.n});return Object.values(o)}
+const comoL=()=>window.MFG_COMO||[];
+const comoAbre=(id)=>window.dispatchEvent(new CustomEvent('mfg-como',{detail:{id}}));
+function vComo(t){const L=(t.guias||[]).map((id)=>comoL().find((x)=>x.id===id)).filter(Boolean);return L.length?`<div class="card" id="como"><h2>Como fazer</h2><div class="row">${L.map((x)=>`<button type="button" class="btn pri" data-como="${esc(x.id)}" onclick="GT.comoAbre(this.dataset.como)">${esc(x.titulo)}</button>`).join('')}</div></div>`:''}
+function cmForm(){const T=comoL(),G=F.guias=F.guias||[];if(!T.length)return '';const L=G.map((id)=>T.find((x)=>x.id===id)).filter(Boolean),R=T.filter((x)=>!G.includes(x.id)).sort((a,b)=>a.titulo.localeCompare(b.titulo,'pt-BR'));
+  return `<div class="card"><h2>Como fazer</h2><p class="dim" style="margin-top:0">Quem pegar a tarefa abre o passo a passo por um botão dentro dela.</p>${L.map((x)=>`<div class="us"><span style="flex:1">${esc(x.titulo)}</span><button type="button" class="gt-x" aria-label="Tirar ${esc(x.titulo)}" data-como="${esc(x.id)}" onclick="GT.comoTira(this.dataset.como)">×</button></div>`).join('')}${R.length&&L.length<5?`<select id="f_como" aria-label="Ligar um passo a passo" onchange="GT.comoPoe(this.value)"><option value="">Ligar um passo a passo…</option>${R.map((x)=>`<option value="${esc(x.id)}">${esc(x.titulo)}</option>`).join('')}</select>`:''}</div>`}
+const comoPoe=(id)=>{if(id){F.guias.push(id);keep();render()}},comoTira=(id)=>{F.guias=F.guias.filter((x)=>x!==id);keep();render()};
 function vMaterial(t){const P=planejado(t),B=t.baixas||[];if(!P.length&&!B.length)return '';const u={};B.forEach((b)=>{u[b.rec]=u[b.rec]||{nome:b.nome,un:b.un,qtd:0};u[b.rec].qtd+=b.qtd});const ids=[...new Set(P.map((p)=>p.rec).concat(Object.keys(u)))];
   return `<div class="card"><h2>Material do estoque</h2><table><tr><th>Material</th><th>Previsto</th><th>${B.length?'Usado (já abatido)':'No estoque'}</th></tr>${ids.map((id)=>{const p=P.find((x)=>x.rec===id),r=recDe(id),falta=p&&r&&!B.length&&Number(r.estoqueAtual)<p.qtd;return `<tr><td>${esc((u[id]||p).nome)}</td><td>${p?nb(p.qtd):'—'}</td><td class="${falta?'red':''}">${B.length?(u[id]?nb(u[id].qtd):'0'):r?nb(r.estoqueAtual)+' '+esc(r.unidade||'')+(falta?' (falta)':''):'—'}</td></tr>`}).join('')}</table>${B.length?'':'<p class="dim" style="margin:8px 0 0">Só sai do estoque quando a tarefa for finalizada.</p>'}</div>`}
 let US=null;
@@ -2933,7 +2940,7 @@ function planoForm(){const P=F.pecas||[];if(!P.length)return '';const v=planoVal
 /* ---------- formulário de tarefa ---------- */
 const F={passos:[],materiais:[],refs:[]};const setF=(v)=>{Object.keys(F).forEach((k)=>delete F[k]);Object.assign(F,v)};
 function vForm(id){if(!gTar())return '<p class="red">Sem permissão.</p>';
-  if(id&&(!S.cur||S.cur.id!==id||F._id!==id)){(S.det&&S.det[id]?Promise.resolve(S.det[id]):abrirTarefa(id)).then((d)=>{if(d){S.cur=JSON.parse(JSON.stringify(d));setF({_id:id,passos:d.passos.map((s)=>({titulo:s.titulo,instrucoes:s.instrucoes,descricao:s.descricao,seguranca:s.seguranca,check:s.checklist.map((c)=>c.texto).join('\n')})),materiais:d.materiais.map((m)=>({materialId:m.materialId,qtd:m.qtd})),previsto:(d.previsto||[]).map((m)=>({rec:m.rec,qtd:m.qtd})),refs:[]});if(S.view==='editar')render()}});return '<p class="dim">Carregando…</p>'}
+  if(id&&(!S.cur||S.cur.id!==id||F._id!==id)){(S.det&&S.det[id]?Promise.resolve(S.det[id]):abrirTarefa(id)).then((d)=>{if(d){S.cur=JSON.parse(JSON.stringify(d));setF({_id:id,passos:d.passos.map((s)=>({titulo:s.titulo,instrucoes:s.instrucoes,descricao:s.descricao,seguranca:s.seguranca,check:s.checklist.map((c)=>c.texto).join('\n')})),materiais:d.materiais.map((m)=>({materialId:m.materialId,qtd:m.qtd})),previsto:(d.previsto||[]).map((m)=>({rec:m.rec,qtd:m.qtd})),guias:(d.guias||[]).slice(),refs:[]});if(S.view==='editar')render()}});return '<p class="dim">Carregando…</p>'}
   if(!id&&F._novo!==true){setF({passos:[{titulo:'',instrucoes:'',check:''}],materiais:[],refs:[],pecas:[],_novo:true});S.cur=null}
   const t=S.cur||{},locked=id&&!['RASCUNHO','PENDENTE','ATRIBUIDA'].includes(t.status),v=(k)=>esc(t[k]||''),pessoas=(sel)=>`<option value="">— ninguém —</option>`+S.users.filter((u)=>u.ativo).map((u)=>`<option value="${u.id}" ${u.id===sel?'selected':''}>${esc(u.nome)}</option>`).join('');
   return `<h1>${id?'Editar '+esc(t.codigo):'Nova tarefa'}</h1>${locked?'<p class="warn">A execução já começou: só prazo, prioridade, pessoas e textos podem mudar; passos e materiais ficam bloqueados.</p>':''}
@@ -2945,6 +2952,7 @@ function vForm(id){if(!gTar())return '<p class="red">Sem permissão.</p>';
   <label><input type="checkbox" id="f_restrita" ${t.restrita?'checked':''}> Revisão restrita (só quem tem papel de revisor/líder/diretor pega a revisão)</label>
   <label><input type="checkbox" id="f_exige" ${t.exigeEvidencia===false?'':'checked'}> Exigir ao menos uma evidência (foto/arquivo) ao enviar</label></div>
   <div class="card"><h2>Detalhes</h2>${[['descricao','Descrição'],['objetivo','Objetivo'],['motivo','Motivo (quando necessário)'],['criterios','Critérios de aceitação'],['ferramentas','Ferramentas necessárias'],['seguranca','Instruções de segurança'],['riscos','Riscos'],['notas','Notas']].map(([k,l])=>`<label>${l}</label><textarea id="f_${k}" rows="2">${v(k)}</textarea>`).join('')}</div>
+  ${cmForm()}
   ${prForm()}
   ${S.mats.length?`<div class="card"><h2>Materiais (estoque antigo de Tarefas)</h2>${F.materiais.map((m,i)=>`<div class="row" style="margin-bottom:6px"><select ${locked?'disabled':''} onchange="GT.F.materiais[${i}].materialId=this.value">${S.mats.map((x)=>`<option value="${x.id}" ${x.id===m.materialId?'selected':''}>${esc(x.nome)} (${x.qtd} ${esc(x.unidade)})</option>`).join('')}</select><input style="max-width:100px" type="number" min="0" step="any" value="${m.qtd}" ${locked?'disabled':''} onchange="GT.F.materiais[${i}].qtd=this.value"><button class="btn sm red" ${locked?'disabled':''} onclick="GT.F.materiais.splice(${i},1);GT.keep();GT.render()">✕</button></div>`).join('')}
   <button class="btn sm" ${locked||!S.mats.length?'disabled':''} onclick="GT.F.materiais.push({materialId:GT.S.mats[0].id,qtd:1});GT.keep();GT.render()">+ material</button></div>`:''}
@@ -2965,7 +2973,7 @@ async function salvar(id,pub){keep();const g=(k)=>(S.cur&&S.cur[k])||'';const p=
   const libera=()=>GT.root&&GT.root.querySelectorAll('button[onclick^="GT.salvar"]').forEach((b)=>{b.disabled=false});
   const files=[...($('#f_refs').files||[])],an=[];try{for(const f of files){const c=await comprimir(f);an.push({nome:c.nome,dataUrl:c.dataUrl})}}catch(e){libera();return toast(e.message,true)}
   let soma=0;const junto=[],depois=[];an.forEach((a)=>{soma+=a.dataUrl.length;(soma<12e6?junto:depois).push(a)});
-  p.previsto=(F.previsto||[]).filter((x)=>x.rec&&Number(x.qtd)>0).map((x)=>({rec:x.rec,qtd:Number(x.qtd)}));if(!id&&planoVale())p.plano=F.plano;if(!id&&(F.pecas||[]).length)p.pecas=F.pecas.map((l)=>({nome:l.nome,qtd:Number(l.qtd),material:l.material,obs:l.obs,med:l.med,novo:l.novo}));if(junto.length)p.anexos=junto;if(!id&&pub&&!depois.length)p.publicar=true;p._pac={tarefa:id||'nova'};
+  p.guias=F.guias||[];p.previsto=(F.previsto||[]).filter((x)=>x.rec&&Number(x.qtd)>0).map((x)=>({rec:x.rec,qtd:Number(x.qtd)}));if(!id&&planoVale())p.plano=F.plano;if(!id&&(F.pecas||[]).length)p.pecas=F.pecas.map((l)=>({nome:l.nome,qtd:Number(l.qtd),material:l.material,obs:l.obs,med:l.med,novo:l.novo}));if(junto.length)p.anexos=junto;if(!id&&pub&&!depois.length)p.publicar=true;p._pac={tarefa:id||'nova'};
   const r=await act(id?'taskUpdate':'taskCreate',id?Object.assign({id},p):p);if(!r)return libera();const tid=id||r.id;
   for(const a of depois)await act('anexoUpload',{id:tid,papel:'ref',dataUrl:a.dataUrl,nome:a.nome});
   if(pub&&!id&&!p.publicar)await act('taskPublish',{id:tid});
@@ -3030,7 +3038,7 @@ GT.mount=async(el,opts)=>{GT.root=el;GT.nomeSugerido=(opts&&opts.nome)||'';const
 window.addEventListener('beforeunload',(e)=>{if(S.pend||S.nq){e.preventDefault();e.returnValue=''}}); // ainda gravando
 GT.unmount=()=>{clearInterval(GT.timer);clearTimeout(GT.idle);GT.idleOn=false;GT.root=null};
 
-Object.assign(GT,{mCorte,ctMede,ctMat,ctOp,ctEsc,ctDxf,ctGuarda,vePlano,baixaPlano,xPlano,usMuda,usTira,usMais,usNao,baixaPeca,baixaTodas,pecaFeita,xPeca,mPecas,mPasta,pcTroca,pcTira,pcMat,pcDrive,pcDriveOk,pcLink,pcLinkOk,pcArq,pcSalva,pcTela,drVai,drBusca,drAbre,drSel,drBaixa,drConfig,mDrConfig,DR,apagaJa,mApaga,volta,xAnexo,xComent,xConta,xMat,xNotif,xTarefa,rqMuda,abreSessao,abrirTarefa,acabou,act,ajuste,api,ativaSala,ativo,cancelar,carregar,carregarAnexos,ck,coment,comprimir,conc,confirmaRemovePin,consumir,criarModelo,desativaSalaLocal,doReset,draw,drawLogin,drawPin,drawSala,entrada,entrar,entrarDisp,enviaPin,enviar,esquecer,fechar,idleOn,idleReset,imprimir,ir,keep,mAcabou,mAjuste,mCancel,mConsumo,mEntrada,mMat,mMovs,mPerda,mPin,mPinOferta,mProb,mReview,mSala,mSalaRevoga,mSubmit,modal,mv,naoSou,novoUser,obs,papel,passo,perda,prob,refreshCur,removePin,render,resetSenha,resolver,revisar,revogaSala,revogarTodos,sair,sairBtn,salaEntra,salaEscolhe,salaOutro,salvaMat,salvaPin,salvar,sisCarregar,subir,thumb,tk,toast,trocaSenha,vEquipe,vEstoque,vForm,vNotifs,vPainel,vSistema,vTarefa,vTarefas,verImg,S,F});window.GT=GT;
+Object.assign(GT,{comoAbre,comoPoe,comoTira,mCorte,ctMede,ctMat,ctOp,ctEsc,ctDxf,ctGuarda,vePlano,baixaPlano,xPlano,usMuda,usTira,usMais,usNao,baixaPeca,baixaTodas,pecaFeita,xPeca,mPecas,mPasta,pcTroca,pcTira,pcMat,pcDrive,pcDriveOk,pcLink,pcLinkOk,pcArq,pcSalva,pcTela,drVai,drBusca,drAbre,drSel,drBaixa,drConfig,mDrConfig,DR,apagaJa,mApaga,volta,xAnexo,xComent,xConta,xMat,xNotif,xTarefa,rqMuda,abreSessao,abrirTarefa,acabou,act,ajuste,api,ativaSala,ativo,cancelar,carregar,carregarAnexos,ck,coment,comprimir,conc,confirmaRemovePin,consumir,criarModelo,desativaSalaLocal,doReset,draw,drawLogin,drawPin,drawSala,entrada,entrar,entrarDisp,enviaPin,enviar,esquecer,fechar,idleOn,idleReset,imprimir,ir,keep,mAcabou,mAjuste,mCancel,mConsumo,mEntrada,mMat,mMovs,mPerda,mPin,mPinOferta,mProb,mReview,mSala,mSalaRevoga,mSubmit,modal,mv,naoSou,novoUser,obs,papel,passo,perda,prob,refreshCur,removePin,render,resetSenha,resolver,revisar,revogaSala,revogarTodos,sair,sairBtn,salaEntra,salaEscolhe,salaOutro,salvaMat,salvaPin,salvar,sisCarregar,subir,thumb,tk,toast,trocaSenha,vEquipe,vEstoque,vForm,vNotifs,vPainel,vSistema,vTarefa,vTarefas,verImg,S,F});window.GT=GT;
 })();
 /* Tela "Plano de corte": anexa o DXF, mede e arruma nas chapas. Funciona sozinha (arquivo solto) e dentro do app. */
 window.CorteTela=(function(){
