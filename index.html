@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="mfg-versao" content="47c1c3a941b3"><title>Accipiter · Manufatura</title>
+<meta name="mfg-versao" content="7d69c2fa2dea"><title>Accipiter · Manufatura</title>
 <link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <script defer src="config.js"></script>
 <script>try{new Function("async function f(){var a={b:1};var c={...a};try{}catch{}return c}")}catch(e){location.replace("maquina.html")}</script>
@@ -11,7 +11,7 @@
 <script defer src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
 <script defer src="https://unpkg.com/prop-types@15.8.1/prop-types.js"></script>
 <script defer src="https://unpkg.com/recharts@2.15.4/umd/Recharts.js"></script>
-<script defer src="app.js?v=d063912177"></script>
+<script defer src="app.js?v=f3da19230d"></script>
 <style>
   html, body { margin: 0; padding: 0; background: #030b0e; color-scheme: dark; }
 </style>
@@ -2348,7 +2348,7 @@ const ST={RASCUNHO:'Rascunho',PENDENTE:'Pendente',ATRIBUIDA:'Atribuída',EM_ANDA
 const PR={baixa:'Baixa',media:'Média',alta:'Alta',critica:'Crítica'};
 const chip=(s)=>`<span class="chip s-${s}">${ST[s]||s}</span>`;
 const fdt=(d)=>{if(!d)return '—';const m=/^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d:\d\d))?/.exec(d);return m?`${m[3]}/${m[2]}/${m[1]}${m[4]?' '+m[4]+'Z':''}`.replace('Z',''):d};
-const hoje=()=>new Date().toISOString().slice(0,10);
+const hoje=()=>new Date().toLocaleDateString('en-CA');
 const atrasada=(t)=>t.prazo&&t.prazo<hoje()&&['CONCLUIDA','CANCELADA','APROVADA'].indexOf(t.status)<0;
 const uuid=()=>(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random());
 function toast(m,err){if(!GT.root)return;const t=$('#toast');t.innerHTML=`<div class="toast ${err?'err':''}">${esc(m)}</div>`;clearTimeout(toast.t);toast.t=setTimeout(()=>t.innerHTML='',err?6000:2800)}
@@ -3129,7 +3129,7 @@ function vNotifs(){setTimeout(async()=>{if(S.notifs.some((n)=>!n.lida)){await ap
 
 /* o app chama ao abrir: deixa o módulo carregado antes de a pessoa entrar nele */
 GT.preload=()=>{if(GT.root||S.v)return;try{S.token=sessionStorage.getItem('tk')}catch(_){}if(!S.token)return;if(restaura())return;GT.pre=carregar().catch(()=>false).then(()=>{GT.pre=null})};
-GT.mount=async(el,opts)=>{GT.root=el;GT.nomeSugerido=(opts&&opts.nome)||'';const como=(opts&&opts.como)||'';S.simples=!!(opts&&opts.simples);S.fEsc=0;S.tela=(opts&&opts.tela)||'';if(S.tela){GT.voltou=true;DR.itens=null;DR.cam=[];DR.busca=false;DR.q=''}el.classList.toggle('gt-m',S.simples);if(como!==(S.como||'')){S.como=como;GT.seq=(GT.seq||0)+1;S.v='';S.det={};S.user=null;S.users=[];S.tarefas=[];S.mats=[];S.notifs=[];S.fila=[];S.alertas=[];S.cur=null;S.view='painel';S.arg=null;S.filtro='todas'}el.innerHTML='<div id="app"></div><div id="toast"></div>';
+GT.mount=async(el,opts)=>{GT.root=el;GT.nomeSugerido=(opts&&opts.nome)||'';const como=(opts&&opts.como)||'';S.simples=!!(opts&&opts.simples);S.fEsc=0;S.tela=(opts&&opts.tela)||'';if(S.tela){GT.voltou=true;DR.itens=null;DR.cam=[];DR.busca=false;DR.q=''}el.classList.toggle('gt-m',S.simples);if(como!==(S.como||'')){S.como=como;GT.seq=(GT.seq||0)+1;S.v='';S.det={};S.user=null;S.users=[];S.tarefas=[];S.mats=[];S.notifs=[];S.fila=[];S.alertas=[];S.cur=null;S.view='painel';S.arg=null;S.filtro='todas'}el.innerHTML='<div id="app"><p class="dim" style="padding:18px">Abrindo as tarefas…</p></div><div id="toast"></div>';
   try{S.token=sessionStorage.getItem('tk')}catch(_){}
   GT.timer=setInterval(()=>{if(GT.root&&S.token&&!GT.root.querySelector('.modalbg')&&!['nova','editar','modelo','modelos','arquivos'].includes(S.view)&&!S.busy&&!S.pend&&!document.hidden)draw(true)},20000);
   if(S.token){voltaTela();restaura();return draw(true)}drawLogin()};
