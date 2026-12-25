@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="mfg-versao" content="7d69c2fa2dea"><title>Accipiter · Manufatura</title>
+<meta name="mfg-versao" content="beba43fac7bd"><title>Accipiter · Manufatura</title>
 <link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <script defer src="config.js"></script>
 <script>try{new Function("async function f(){var a={b:1};var c={...a};try{}catch{}return c}")}catch(e){location.replace("maquina.html")}</script>
@@ -11,7 +11,7 @@
 <script defer src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
 <script defer src="https://unpkg.com/prop-types@15.8.1/prop-types.js"></script>
 <script defer src="https://unpkg.com/recharts@2.15.4/umd/Recharts.js"></script>
-<script defer src="app.js?v=f3da19230d"></script>
+<script defer src="app.js?v=49a6884d91"></script>
 <style>
   html, body { margin: 0; padding: 0; background: #030b0e; color-scheme: dark; }
 </style>
@@ -2352,7 +2352,7 @@ const hoje=()=>new Date().toLocaleDateString('en-CA');
 const atrasada=(t)=>t.prazo&&t.prazo<hoje()&&['CONCLUIDA','CANCELADA','APROVADA'].indexOf(t.status)<0;
 const uuid=()=>(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random());
 function toast(m,err){if(!GT.root)return;const t=$('#toast');t.innerHTML=`<div class="toast ${err?'err':''}">${esc(m)}</div>`;clearTimeout(toast.t);toast.t=setTimeout(()=>t.innerHTML='',err?6000:2800)}
-function api(action,p){if(S.como)p=Object.assign({_como:S.como},p);return new Promise((res)=>{
+function api(action,p){if(action==='login'&&GT.chave)p=Object.assign({chave:GT.chave},p);if(S.como)p=Object.assign({_como:S.como},p);return new Promise((res)=>{
   const done=(r)=>{if(!r||r.ok!==true){const e=(r&&r.erro)||'Falha de comunicação.';if(/Sessão expirada|Conta inativa/.test(e)&&S.token){sair(true)}return res({ok:false,erro:e})}res(r)};
   if(!(window.google&&window.google.script&&window.google.script.run)){ // página hospedada fora do Google: fala com o servidor por HTTP
     let u='';try{u=localStorage.getItem('mfg-srv-url-v1')||''}catch(e){}u=u||window.MFG_SERVIDOR||'';
@@ -2443,14 +2443,17 @@ const tkSalvo=()=>{if(!S.token){try{S.token=sessionStorage.getItem('tk')}catch(_
 GT.limpa=()=>{GT.setDono('-');ls(DONO,'')};
 GT.setDono=(id)=>{if(!id||getSala())return;const d=ls(DONO);if((d&&d!==id)||id==='-'){setDisp('');GT.seq=(GT.seq||0)+1;S.token=null;S.user=null;S.v='';S.det={};S.users=[];S.tarefas=[];S.mats=[];S.notifs=[];S.fila=[];S.alertas=[];S.cur=null;S.modelos=undefined;S.view='painel';S.arg=null;fotos.clear();try{['tk','gt_tela',PK].forEach((k)=>sessionStorage.removeItem(k))}catch(_){}}ls(DONO,id)};
 /* se a senha daqui for outra, tenta uma vez só (não gasta as tentativas da pessoa) */
-GT.entraJunto=(id,nome,senha,lembrar,marca)=>{GT.setDono(id);if(getSala()||tkSalvo()||getDisp()||ls('gt_dif_'+id)===marca)return Promise.resolve(false);
+GT.entraJunto=(id,nome,senha,lembrar,marca)=>{GT.setDono(id);if(getSala()||tkSalvo()||getDisp()||ls('gt_dif2_'+id)===marca)return Promise.resolve(false);
   GT.entrando=(async()=>{const r=await api('login',{_pac:{},nome,senha,lembrar:!!lembrar});
-    if(!r.ok){if(/incorretos/.test(r.erro))ls('gt_dif_'+id,marca);return false}
+    if(!r.ok){if(/incorretos/.test(r.erro))ls('gt_dif2_'+id,marca);return false}
     if(ls(DONO)!==id)return false;abreSessao(r.data);if(r.pac)aplica(r.pac);if(r.data.dispositivo)setDisp(r.data.dispositivo);return true})().catch(()=>false).then((ok)=>{GT.entrando=null;return ok});return GT.entrando};
 GT.trocaJunto=async(id,nome,velha,nova,marca)=>{const ant=S.token;const r=await api('login',{nome,senha:velha});if(!r.ok)return false;S.token=r.data.token;const t=await api('mudarSenha',{atual:velha,nova});
-  if(!t.ok){S.token=ant||null;return false}ls('gt_dif_'+id,'');const n=await api('login',{_pac:{},nome,senha:nova,lembrar:!!getDisp()});if(n.ok){abreSessao(n.data);if(n.pac)aplica(n.pac);if(n.data.dispositivo)setDisp(n.data.dispositivo)}return true};
+  if(!t.ok){S.token=ant||null;return false}ls('gt_dif2_'+id,'');const n=await api('login',{_pac:{},nome,senha:nova,lembrar:!!getDisp()});if(n.ok){abreSessao(n.data);if(n.pac)aplica(n.pac);if(n.data.dispositivo)setDisp(n.data.dispositivo)}return true};
 /* usados pela aba Equipe › Senhas e contas */
-GT.contas=async()=>{if(!tkSalvo())return null;const e=await api('eu');if(!e.ok)return null;if(e.data.roles.indexOf('admin')<0)return{admin:false,lista:[]};const r=await api('usersList');if(!r.ok)return null;S.users=r.data;if(!S.user)S.user=e.data;return{admin:true,lista:r.data}};
+/* abre a sessão sem perguntar nada, se este aparelho já estava conectado */
+GT.garante=async()=>{if(tkSalvo())return true;if(GT.entrando)await GT.entrando;if(S.token)return true;const d=getDisp();if(!d)return false;const i=await api('dispositivoInfo',{dispositivo:d});if(!i.ok||i.data.temPin)return false;const r=await api('entrarDispositivo',{dispositivo:d,pin:''});if(!r.ok)return false;abreSessao(r.data);return true};
+GT.igualaContas=async(lista)=>{if(!(await GT.garante()))return{ok:false,entra:true};const r=await api('contasIguala',{lista});if(r.ok){S.v='';avisaMudou()}return r};
+GT.contas=async()=>{if(!(await GT.garante()))return null;const e=await api('eu');if(!e.ok)return null;if(e.data.roles.indexOf('admin')<0)return{admin:false,lista:[]};const r=await api('usersList');if(!r.ok)return null;S.users=r.data;if(!S.user)S.user=e.data;return{admin:true,lista:r.data}};
 GT.senhaPara=async(nome,senha)=>{const l=await GT.contas();if(!l||!l.admin)return{ok:false,erro:'entre no módulo Tarefas como administrador.'};const u=l.lista.find((x)=>norm(x.nome)===norm(nome));
   const r=u?await api('userUpdate',{id:u.id,novaSenha:senha}):await api('userCreate',{nome,senha,roles:['membro']});if(r.ok)S.v='';return{ok:r.ok,erro:r.erro,criada:!u}};
 async function drawLogin(){if(!GT.root)return;
@@ -2463,7 +2466,7 @@ async function drawLogin(){if(!GT.root)return;
   formLogin(false);const st=await api('estado');if(st.ok&&st.data.precisaPrimeiroAcesso&&!S.token&&$('#ln'))formLogin(true)}
 function formLogin(first){
   $('#app').innerHTML=`<div class="login card" style="margin:4vh auto"><h1>Accipiter · Gestão</h1>
-  <p class="dim">${first?'Primeiro acesso: crie a conta do administrador.':'Entre com seu nome e senha.'}</p>
+  <p class="dim">${first?'Primeiro acesso: crie a conta do administrador.':'Use o mesmo usuário e a mesma senha do app. Com “Manter conectado” marcado, é só desta vez.'}</p>
   <form onsubmit="return GT.entrar(event,${first})"><label>Nome</label><input id="ln" autocomplete="username" required value="${esc(GT.nomeSugerido||'')}">
   <label>Senha ${first?'(mínimo 6 caracteres)':''}</label><input id="ls" type="password" autocomplete="${first?'new-password':'current-password'}" required>
   <label style="color:var(--tx);font-size:14px"><input type="checkbox" id="lm" checked> Manter conectado neste computador</label>
