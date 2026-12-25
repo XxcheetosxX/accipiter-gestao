@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="mfg-versao" content="b9bc729a8abc"><title>Accipiter · Manufatura</title>
+<meta name="mfg-versao" content="46210ea45495"><title>Accipiter · Manufatura</title>
 <link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <script defer src="config.js"></script>
 <script>try{new Function("async function f(){var a={b:1};var c={...a};try{}catch{}return c}")}catch(e){location.replace("maquina.html")}</script>
@@ -11,7 +11,7 @@
 <script defer src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
 <script defer src="https://unpkg.com/prop-types@15.8.1/prop-types.js"></script>
 <script defer src="https://unpkg.com/recharts@2.15.4/umd/Recharts.js"></script>
-<script defer src="app.js?v=cba90f9e53"></script>
+<script defer src="app.js?v=c1818d085d"></script>
 <style>
   html, body { margin: 0; padding: 0; background: #030b0e; color-scheme: dark; }
 </style>
@@ -2352,7 +2352,7 @@ const hoje=()=>new Date().toLocaleDateString('en-CA');
 const atrasada=(t)=>t.prazo&&t.prazo<hoje()&&['CONCLUIDA','CANCELADA','APROVADA'].indexOf(t.status)<0;
 const uuid=()=>(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random());
 function toast(m,err){if(!GT.root)return;const t=$('#toast');t.innerHTML=`<div class="toast ${err?'err':''}">${esc(m)}</div>`;clearTimeout(toast.t);toast.t=setTimeout(()=>t.innerHTML='',err?6000:2800)}
-function api(action,p){if(action==='login'&&GT.chave)p=Object.assign({chave:GT.chave},p);if(S.como)p=Object.assign({_como:S.como},p);return new Promise((res)=>{
+function api(action,p){if((action==='login'||action==='taskAssume')&&GT.chave)p=Object.assign({chave:GT.chave},p);if(S.como)p=Object.assign({_como:S.como},p);return new Promise((res)=>{
   const done=(r)=>{if(!r||r.ok!==true){const e=(r&&r.erro)||'Falha de comunicação.';if(/Sessão expirada|Conta inativa/.test(e)&&S.token){sair(true)}return res({ok:false,erro:e})}res(r)};
   if(!(window.google&&window.google.script&&window.google.script.run)){ // página hospedada fora do Google: fala com o servidor por HTTP
     let u='';try{u=localStorage.getItem('mfg-srv-url-v1')||''}catch(e){}u=u||window.MFG_SERVIDOR||'';
@@ -2540,7 +2540,7 @@ function vTarefa(){const t=S.cur;if(!t||t.id!==S.arg){S.cur=null;const l=S.taref
   const me=S.user.id,ex=t.executorId===me,andando=t.status==='EM_ANDAMENTO',blk=(l,v)=>v?`<h3>${l}</h3><p style="white-space:pre-wrap;margin:0">${esc(v)}</p>`:'';
   const ac=[];if(t.status==='RASCUNHO'&&gTar())ac.push(`<button class="btn pri" onclick="GT.tk('taskPublish','Tarefa publicada')">Publicar</button>`);
   if(['ATRIBUIDA','PAUSADA','CORRECAO_NECESSARIA'].includes(t.status)&&(ex||gTar()&&t.executorId))ac.push(`<button class="btn pri" onclick="GT.tk('taskStart','Tarefa iniciada')">${t.status==='CORRECAO_NECESSARIA'?'Iniciar correção':t.status==='PAUSADA'?'Retomar':'Iniciar'}</button>`);
-  if(t.status==='PENDENTE'&&!t.executorId)ac.push(`<button class="btn pri" onclick="GT.tk('taskStart','Você assumiu a tarefa')">Pegar esta tarefa</button>`);
+  if(t.status==='PENDENTE'&&!t.executorId)ac.push(`<button class="btn pri" onclick="GT.tk('taskStart','Você assumiu a tarefa')">Pegar esta tarefa</button>`,`<button class="btn" onclick="GT.mAssume()">Pegar com outro nome</button>`);
   if(andando&&ex){ac.push(`<button class="btn pri" onclick="GT.mSubmit()">${t.semRevisao?'Finalizar tarefa':'Enviar para revisão'}</button>`,`<button class="btn" onclick="GT.tk('taskPause','Pausada')">Pausar</button>`)}
   if(t.status==='AGUARDANDO_REVISAO'&&t.podeRevisar){if(!t.revisorId)ac.push(`<button class="btn" onclick="GT.tk('revisaoPegar','Você pegou a revisão')">Pegar revisão</button>`);ac.push(`<button class="btn pri" onclick="GT.mReview('APROVADA')">Aprovar</button>`,`<button class="btn red" onclick="GT.mReview('CORRECAO_NECESSARIA')">Devolver para correção</button>`)}
   if(gTar()&&!['CONCLUIDA','CANCELADA'].includes(t.status)){ac.push(`<button class="btn" onclick="GT.ir('editar','${t.id}')">Editar</button>`,`<button class="btn red" onclick="GT.mCancel()">Cancelar</button>`)}
@@ -3058,6 +3058,16 @@ async function coUsa({pecas,plano}){const tid=CO.alvo==='nova'?'':CO.alvo;
   if(!S.cur||S.cur.id!==tid)return;const antes=(S.cur.pecas||[]).length,b=[...GT.root.querySelectorAll('.cz-fim button')];b.forEach((x)=>{x.disabled=true});const r=await act('pecasSalva',{id:tid,pecas:pecas.map((l)=>({nome:l.nome,qtd:l.qtd,material:l.material,obs:'',med:l.med,novo:l.novo}))});b.forEach((x)=>{x.disabled=false});if(!r)return;CO.usado=true;
   const pl=plano&&!antes?await act('planoSalva',{id:tid,plano}):null;fechar();toast(plano&&antes?'Desenhos na tarefa. Calcule as chapas de novo.':pl?'Desenhos e plano de corte na tarefa':'Desenhos na tarefa');refreshCur()}
 
+/* ---------- pegar com outro nome: a conta aberta continua a mesma ---------- */
+GT.assume=async(p)=>{const r=await api('taskAssume',p);if(r.ok){S.v='';if(S.det)delete S.det[p.id];avisaMudou()}return r};
+function mAssume(){const t=S.cur;modal(`<h2>Quem vai pegar a tarefa?</h2><p class="dim" style="margin-top:0">${esc(t.codigo)} · ${esc(t.titulo)}. Digite o seu nome e a sua senha do app: a tarefa fica com você, e ${esc(S.user.nome)} continua logado neste aparelho.</p>
+  <form onsubmit="GT.assumeOk();return false" autocomplete="off"><label for="as_n">Nome completo</label><input id="as_n" name="quem-pega" list="as_l" autocomplete="off" autocapitalize="words"><datalist id="as_l">${S.users.filter((u)=>u.ativo&&u.id!==S.user.id).map((u)=>`<option value="${esc(u.nome)}">`).join('')}</datalist>
+  <label for="as_s">Senha</label><input id="as_s" name="senha-pega" type="password" autocomplete="new-password"><p class="red" id="as_e" role="alert" style="display:none"></p>
+  <div class="row" style="margin-top:14px"><button class="btn pri" id="as_b">Pegar tarefa</button><button type="button" class="btn" onclick="GT.fechar()">Voltar</button></div></form>`);$('#as_n').focus()}
+async function assumeOk(){const id=S.cur.id,e=$('#as_e'),er=(m)=>{if(e.isConnected){e.textContent=m;e.style.display='block'}},nome=$('#as_n').value.trim(),senha=$('#as_s').value;if(!nome||!senha)return er('Digite o nome completo e a senha.');e.style.display='none';
+  const volta=botaoEspera($('#as_b'),'Conferindo…'),r=await GT.assume({id,nome,senha});volta();if(!r.ok){const s=$('#as_s');if(s)s.value='';return er(r.erro)}
+  if($('#as_e')===e)modal(`<h2>${r.data.ja?'A tarefa já é sua':'Tarefa no seu nome'}</h2><p>${esc(r.data.codigo)} está com <b>${esc(r.data.nome)}</b>.</p><p class="dim">Para marcar os passos, mandar foto e finalizar, entre no app com a sua conta.</p><div class="row" style="margin-top:14px"><button class="btn pri" onclick="GT.fechar()">Fechar</button></div>`);
+  await carregar();if(S.view==='tarefa'&&S.cur&&S.cur.id===id)refreshCur()}
 /* ---------- modelos e rotinas ---------- */
 const hojeL=()=>new Date().toLocaleDateString('en-CA'),maisD=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return d.toLocaleDateString('en-CA')};
 const DSEM=['domingo','segunda','terça','quarta','quinta','sexta','sábado'],dm=(iso)=>iso.slice(8,10)+'/'+iso.slice(5,7);
@@ -3186,7 +3196,7 @@ GT.mount=async(el,opts)=>{GT.root=el;GT.nomeSugerido=(opts&&opts.nome)||'';const
 window.addEventListener('beforeunload',(e)=>{if(S.pend||S.nq){e.preventDefault();e.returnValue=''}}); // ainda gravando
 GT.unmount=()=>{clearInterval(GT.timer);clearTimeout(GT.idle);GT.idleOn=false;GT.root=null};
 
-Object.assign(GT,{coOlha,coPop,coNao,coArq,coLink,coLinkOk,coVolta,coDrive,coDriveOk,coToda,ctMan,foraPinta,mUsa,mdUsa,mModelo,mdDeTarefa,mRepete,rpMuda,rpPrev,rpSalva,rpDesliga,mdPausa,mdApaga,mdApagaJa,mdSolta,confirmaTudo,fotoEnvio,confMuda,comoAbre,comoPoe,comoTira,mCorte,ctMede,ctMat,ctOp,ctEsc,ctDxf,ctGuarda,vePlano,baixaPlano,xPlano,usMuda,usTira,usMais,usNao,baixaPeca,baixaTodas,pecaFeita,xPeca,mPecas,mPasta,pcTroca,pcTira,pcMat,pcDrive,pcDriveOk,pcLink,pcLinkOk,pcArq,pcSalva,pcTela,drVai,drBusca,drAbre,drSel,drBaixa,drConfig,mDrConfig,DR,apagaJa,mApaga,volta,xAnexo,xComent,xConta,xMat,xNotif,xTarefa,rqMuda,abreSessao,abrirTarefa,acabou,act,ajuste,api,ativaSala,ativo,cancelar,carregar,carregarAnexos,ck,coment,comprimir,conc,confirmaRemovePin,consumir,criarModelo,desativaSalaLocal,doReset,draw,drawLogin,drawPin,drawSala,entrada,entrar,entrarDisp,enviaPin,enviar,esquecer,fechar,idleOn,idleReset,imprimir,ir,keep,mAcabou,mAjuste,mCancel,mConsumo,mEntrada,mMat,mMovs,mPerda,mPin,mPinOferta,mProb,mReview,mSala,mSalaRevoga,mSubmit,modal,mv,naoSou,novoUser,obs,papel,passo,perda,prob,refreshCur,removePin,render,resetSenha,resolver,revisar,revogaSala,revogarTodos,sair,sairBtn,salaEntra,salaEscolhe,salaOutro,salvaMat,salvaPin,salvar,sisCarregar,subir,thumb,tk,toast,trocaSenha,vEquipe,vEstoque,vForm,vNotifs,vPainel,vSistema,vTarefa,vTarefas,verImg,S,F});window.GT=GT;
+Object.assign(GT,{mAssume,assumeOk,coOlha,coPop,coNao,coArq,coLink,coLinkOk,coVolta,coDrive,coDriveOk,coToda,ctMan,foraPinta,mUsa,mdUsa,mModelo,mdDeTarefa,mRepete,rpMuda,rpPrev,rpSalva,rpDesliga,mdPausa,mdApaga,mdApagaJa,mdSolta,confirmaTudo,fotoEnvio,confMuda,comoAbre,comoPoe,comoTira,mCorte,ctMede,ctMat,ctOp,ctEsc,ctDxf,ctGuarda,vePlano,baixaPlano,xPlano,usMuda,usTira,usMais,usNao,baixaPeca,baixaTodas,pecaFeita,xPeca,mPecas,mPasta,pcTroca,pcTira,pcMat,pcDrive,pcDriveOk,pcLink,pcLinkOk,pcArq,pcSalva,pcTela,drVai,drBusca,drAbre,drSel,drBaixa,drConfig,mDrConfig,DR,apagaJa,mApaga,volta,xAnexo,xComent,xConta,xMat,xNotif,xTarefa,rqMuda,abreSessao,abrirTarefa,acabou,act,ajuste,api,ativaSala,ativo,cancelar,carregar,carregarAnexos,ck,coment,comprimir,conc,confirmaRemovePin,consumir,criarModelo,desativaSalaLocal,doReset,draw,drawLogin,drawPin,drawSala,entrada,entrar,entrarDisp,enviaPin,enviar,esquecer,fechar,idleOn,idleReset,imprimir,ir,keep,mAcabou,mAjuste,mCancel,mConsumo,mEntrada,mMat,mMovs,mPerda,mPin,mPinOferta,mProb,mReview,mSala,mSalaRevoga,mSubmit,modal,mv,naoSou,novoUser,obs,papel,passo,perda,prob,refreshCur,removePin,render,resetSenha,resolver,revisar,revogaSala,revogarTodos,sair,sairBtn,salaEntra,salaEscolhe,salaOutro,salvaMat,salvaPin,salvar,sisCarregar,subir,thumb,tk,toast,trocaSenha,vEquipe,vEstoque,vForm,vNotifs,vPainel,vSistema,vTarefa,vTarefas,verImg,S,F});window.GT=GT;
 })();
 /* Tela "Plano de corte": anexa o DXF, mede e arruma nas chapas. Funciona sozinha (arquivo solto) e dentro do app. */
 window.CorteTela=(function(){
