@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="mfg-versao" content="ad35aae55c32"><title>Accipiter · Manufatura</title>
+<meta name="mfg-versao" content="d19a90d49d77"><title>Accipiter · Manufatura</title>
 <link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <script defer src="config.js"></script>
 <script>try{new Function("async function f(){var a={b:1};var c={...a};try{}catch{}return c}")}catch(e){location.replace("maquina.html")}</script>
@@ -11,7 +11,7 @@
 <script defer src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
 <script defer src="https://unpkg.com/prop-types@15.8.1/prop-types.js"></script>
 <script defer src="https://unpkg.com/recharts@2.15.4/umd/Recharts.js"></script>
-<script defer src="app.js?v=a1b1f7b482"></script>
+<script defer src="app.js?v=b030da5b99"></script>
 <style>
   html, body { margin: 0; padding: 0; background: #030b0e; color-scheme: dark; }
 </style>
@@ -2527,6 +2527,11 @@ function vPainel(){const me=S.user.id,T=S.tarefas,minhas=T.filter((t)=>noTime(t,
 
 /* ---------- lista de tarefas ---------- */
 const fechada=(t)=>['CONCLUIDA','CANCELADA','APROVADA'].includes(t.status);
+/* as mesmas contas dos números do painel de operações */
+const emRev=(t)=>t.status==='AGUARDANDO_REVISAO',atrP=(t)=>!!atrasada(t)&&!emRev(t)&&t.status!=='RASCUNHO';
+const FPN={p_and:['Em andamento',(t)=>['EM_ANDAMENTO','PAUSADA','CORRECAO_NECESSARIA'].includes(t.status)&&!atrP(t)],p_ini:['Falta começar',(t)=>t.status==='ATRIBUIDA'&&!atrP(t)],p_atr:['Atrasadas',atrP],p_liv:['Livres para pegar',livreT],p_rev:['Esperando revisão',emRev]};
+GT.lista=(f)=>{S.filtro=f;S.busca='';S.fEsc=1;S.view='tarefas';S.arg=null;S.cur=null;GT.voltou=true;if(GT.root&&S.token)draw(true)};
+GT.painel=async()=>{if(!(await GT.garante()))return{ok:false,entra:true};return api('painelGt')};
 function vTarefasM(){const me=S.user.id,T=S.tarefas,F={livres:(t)=>euPego()&&livreT(t)&&!noTime(t,me),minhas:(t)=>noTime(t,me),revisar:(t)=>S.fila.some((x)=>x.id===t.id),atrasadas:(t)=>atrasada(t)&&(noTime(t,me)||livreT(t)||!t.executorId),todas:()=>true};
   if(!S.fEsc||!F[S.filtro])S.filtro=T.some((t)=>F.minhas(t)&&!fechada(t))?'minhas':'livres';
   const f=S.filtro,q=norm(S.busca),k=(t)=>(fechada(t)?'2':'1')+(t.prazo||'9')+t.codigo,L=T.filter(F[f]).filter((t)=>!q||norm(t.titulo+' '+t.codigo).includes(q)).sort((a,b)=>k(a)<k(b)?-1:1);
@@ -2536,8 +2541,8 @@ function vTarefasM(){const me=S.user.id,T=S.tarefas,F={livres:(t)=>euPego()&&liv
   ${T.length>8||q?`<input class="gt-bus" placeholder="Buscar tarefa…" value="${esc(S.busca||'')}" oninput="GT.S.busca=this.value;clearTimeout(window._b);window._b=setTimeout(GT.render,250)">`:''}
   <div class="card gt-lm">${L.length?`<table>${L.map((t)=>`<tr class="click" onclick="GT.ir('tarefa','${t.id}')"><td><b>${esc(t.titulo)}</b><div class="dim">${quem(t)}${t.prazo?' · prazo '+fdt(t.prazo):''}${atrasada(t)?' · <span class="red">atrasada</span>':''}${t.pecas?` · ${t.pecas} ${t.pecas>1?'peças':'peça'} para cortar`:''}</div></td><td>${chip(t.status)}</td></tr>`).join('')}</table>`:`<p class="dim" style="padding:14px;margin:0">${q?'Nada com esse nome.':vz[f]}</p>`}</div>`}
 function vTarefas(){if(S.simples)return vTarefasM();const me=S.user.id,f=S.filtro,F={todas:()=>true,livres:(t)=>euPego()&&livreT(t)&&!noTime(t,me),minhas:(t)=>noTime(t,me),criadas:(t)=>t.criadoPor===me,revisar:(t)=>S.fila.some((x)=>x.id===t.id),atrasadas:atrasada,abertas:(t)=>['CONCLUIDA','CANCELADA'].indexOf(t.status)<0,concluidas:(t)=>t.status==='CONCLUIDA'};
-  const q=(S.busca||'').toLowerCase(),L=S.tarefas.filter(F[f]).filter((t)=>!q||(t.titulo+t.codigo+t.departamento).toLowerCase().includes(q)).reverse();
-  const fl=[['todas','Todas'],['livres','Para assumir'],['abertas','Em aberto'],['minhas','Minhas'],['criadas','Criadas por mim'],['revisar','Para revisar'],['atrasadas','Atrasadas'],['concluidas','Concluídas']];
+  const q=(S.busca||'').toLowerCase(),L=S.tarefas.filter(FPN[f]?FPN[f][1]:F[f]||F.todas).filter((t)=>!q||(t.titulo+t.codigo+t.departamento).toLowerCase().includes(q)).reverse();
+  const fl=[...(FPN[f]?[[f,FPN[f][0]]]:[]),['todas','Todas'],['livres','Para assumir'],['abertas','Em aberto'],['minhas','Minhas'],['criadas','Criadas por mim'],['revisar','Para revisar'],['atrasadas','Atrasadas'],['concluidas','Concluídas']];
   return `<h1>Tarefas</h1><div class="row" style="margin-bottom:10px">${fl.map(([k,l])=>`<button class="btn sm ${f===k?'pri':''}" onclick="GT.S.filtro='${k}';GT.render()">${l}</button>`).join('')}<span class="sp"></span>${gTar()?`<button class="btn sm" onclick="GT.criarModelo()" title="Cria uma tarefa por peça do avião, já publicada e sem dono">Criar tarefas-modelo</button>`:''}<input style="max-width:220px" placeholder="Buscar…" value="${esc(S.busca||'')}" oninput="GT.S.busca=this.value;clearTimeout(window._b);window._b=setTimeout(GT.render,250)"></div>
   <div class="card" style="padding:4px 10px;overflow:auto">${L.length?`<table><tr><th>Código</th><th>Tarefa</th><th>Executor</th><th>Revisor</th><th>Prazo</th><th>Prioridade</th><th>Status</th>${has('admin')?'<th></th>':''}</tr>${L.map((t)=>`<tr class="click" onclick="GT.ir('tarefa','${t.id}')"><td>${esc(t.codigo)}</td><td>${esc(t.titulo)}<div class="dim">${esc(t.departamento)}${t.pecas?`${t.departamento?' · ':''}${t.pecas} ${t.pecas>1?'peças':'peça'} para cortar`:''}</div></td><td>${t.executorId?esc(nomes(t)):'<span class="dim">livre</span>'}${faltaTx(t)?`<div class="tm-f">${faltaTx(t)}</div>`:''}</td><td>${t.revisorId?esc(nome(t.revisorId)):'<span class="dim">fila aberta</span>'}</td><td>${fdt(t.prazo)} ${atrasada(t)?'<span class="red">!</span>':''}</td><td class="p-${t.prioridade}">${PR[t.prioridade]}</td><td>${chip(t.status)}</td>${has('admin')?`<td><button class="gt-x" title="Apagar ${esc(t.codigo)}" aria-label="Apagar ${esc(t.codigo)}" onclick="event.stopPropagation();GT.xTarefa('${t.id}')">×</button></td>`:''}</tr>`).join('')}</table>`:'<p class="dim" style="padding:14px">Nenhuma tarefa neste filtro.</p>'}</div>`}
 
