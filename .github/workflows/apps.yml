@@ -61,8 +61,19 @@ jobs:
           "$B/apksigner" verify --print-certs Accipiter-Gestao.apk
           "$B/aapt2" dump badging Accipiter-Gestao.apk | grep -E "^package|dkVersion"
           test "$("$B/aapt2" dump xmltree --file AndroidManifest.xml Accipiter-Gestao.apk | grep -c 'android.appwidget.provider')" = 4
+      # O app lê este aviso para saber que saiu versão nova e conferir o arquivo que baixou
+      - name: Escrever o aviso de versão
+        working-directory: apps
+        run: |
+          B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          bash android/widgets/aviso.sh "$B/aapt2" Accipiter-Gestao.apk > app.json
+          python3 -m json.tool app.json
       - uses: actions/upload-artifact@v4
-        with: { name: Accipiter-Gestao-Android, path: apps/Accipiter-Gestao.apk }
+        with:
+          name: Accipiter-Gestao-Android
+          path: |
+            apps/Accipiter-Gestao.apk
+            apps/app.json
   publicar:
     needs: [windows, android]
     runs-on: ubuntu-latest
@@ -78,7 +89,7 @@ jobs:
           name: Apps Windows e Android (versão mais recente)
           body: |
             **Android:** baixe o Accipiter-Gestao.apk e abra. Depois, segure um espaço vazio da tela inicial, toque em Widgets e procure Accipiter Gestão.
-            Se já tinha uma versão antiga e aparecer "app não instalado", desinstale a antiga antes.
+            Para atualizar depois, use o aviso do próprio app ou o menu, em Atualizar o app. Não precisa desinstalar.
 
             **Windows:** baixe o Accipiter-Gestao.exe e abra.
 
