@@ -60,7 +60,7 @@ jobs:
           B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$B/apksigner" verify --print-certs Accipiter-Gestao.apk
           "$B/aapt2" dump badging Accipiter-Gestao.apk | grep -E "^package|dkVersion"
-          test "$("$B/aapt2" dump xmltree --file AndroidManifest.xml Accipiter-Gestao.apk | grep -c 'android.appwidget.provider')" = 8
+          test "$("$B/aapt2" dump xmltree --file AndroidManifest.xml Accipiter-Gestao.apk | grep -c 'android.appwidget.provider')" = 9
       # O app lê este aviso para saber que saiu versão nova e conferir o arquivo que baixou
       - name: Escrever o aviso de versão
         working-directory: apps
