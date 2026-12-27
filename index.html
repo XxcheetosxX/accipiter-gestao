@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="mfg-versao" content="e7bd0d271c9b"><title>Accipiter · Manufatura</title>
+<meta name="mfg-versao" content="619144cfc3d1"><title>Accipiter · Manufatura</title>
 <link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <script defer src="config.js"></script>
 <script>try{new Function("async function f(){var a={b:1};var c={...a};try{}catch{}return c}")}catch(e){location.replace("maquina.html")}</script>
@@ -11,7 +11,7 @@
 <script defer src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
 <script defer src="https://unpkg.com/prop-types@15.8.1/prop-types.js"></script>
 <script defer src="https://unpkg.com/recharts@2.15.4/umd/Recharts.js"></script>
-<script defer src="app.js?v=cd2c97c7c7"></script>
+<script defer src="app.js?v=21eb5dfcea"></script>
 <style>
   html, body { margin: 0; padding: 0; background: #030b0e; color-scheme: dark; }
 </style>
@@ -35,7 +35,7 @@
 @media(max-width:640px){.gt .ct-i{grid-template-columns:42px minmax(0,1fr)}.gt .ct-i select{grid-column:1/-1}}.gt .ct-c input{width:20px;height:20px;flex:none;margin:0}.gt .ct-r{overflow-x:auto}@media(max-width:640px){.gt .ct-r .ct-svg{width:760px;max-height:none}.gt .us{grid-template-columns:minmax(0,1fr) 32px}.gt .us select{grid-column:1/-1}}body:has(.gt .gt-wide) .aj-fab,body:has(.gt .gt-wide) .ed-fab{display:none}
 .gt .cnf{border-color:var(--ac)}.gt .cnf.falta{border-color:var(--rd);box-shadow:0 0 0 2px var(--rd)}.gt .cnf-o{display:grid;grid-template-columns:1fr 1fr;gap:10px}.gt .cnf-o button{display:flex;flex-direction:column;gap:4px;text-align:left;padding:14px 16px;border-radius:10px;border:1px solid var(--bd);background:var(--p2);color:var(--tx);font:inherit;cursor:pointer}.gt .cnf-o button:hover{border-color:var(--ac)}.gt .cnf-o b{font-size:16px}.gt .cnf-o span{color:var(--dim);font-size:13.5px;line-height:1.4}.gt .cnf-o .on{border-color:var(--ac);background:var(--ac)}.gt .cnf-o .on b,.gt .cnf-o .on span{color:#04181c}.gt .cnf-f{margin:0 0 16px;padding-left:20px;line-height:1.6}@media(max-width:640px){.gt .cnf-o{grid-template-columns:1fr}}
 .gt .cnf-pr{margin-bottom:10px}.gt .cnf-pr h2{margin:0}.gt .cnf-op{border:1px solid var(--bd);border-radius:10px;padding:12px 14px;margin:0 0 14px;background:var(--p2)}.gt .cnf-op p{margin:0 0 10px}
-.gt .login button.pri{justify-content:center;text-align:center}.gt.gt-emb{background:none;min-height:0}.gt.gt-emb .gt-main{max-width:none;padding:0}.gt.gt-emb .card:last-child{margin-bottom:0}</style>
+.gt .login button.pri{justify-content:center;text-align:center}.gt.gt-emb{background:none;min-height:0}.gt.gt-emb .gt-main{max-width:none;padding:0}.gt.gt-emb .card:last-child{margin-bottom:0}/*fundo do app*/.gt{background:none}.gt .gt-nav button:not(.on),.gt .gt-main>.dim,.gt .gt-main>.row>.dim{color:#d9e5e9;text-shadow:0 1px 3px rgba(3,11,14,.75)}.gt .gt-main>h1,.gt .gt-main>h2{text-shadow:0 1px 3px rgba(3,11,14,.75)}</style>
 <script id="qr-lib">//---------------------------------------------------------------------
 //
 // QR Code Generator for JavaScript
@@ -2389,7 +2389,9 @@ function restaura(){if(S.como)return false;try{const d=JSON.parse(sessionStorage
 async function carregar(){const seq=GT.seq||0,alvo=S.view==='tarefa'||S.view==='editar'?S.arg:'',tem=!alvo||!!(S.det&&S.det[alvo]);
   const r=await api('pacote',{v:tem?S.v:'',tarefa:alvo||''});if(!r.ok){if(S.token&&(!S.v||!tem))toast(r.erro,true);return false}
   if(seq!==(GT.seq||0)||S.pend||S.nq){while((S.pend||S.nq)&&S.token)await new Promise((k)=>setTimeout(k,150));return S.token?carregar():false}
-  return aplica(r.data)}
+  const novo=aplica(r.data);
+  if(alvo&&alvo===S.arg&&!(S.det&&S.det[alvo])&&!S.tarefas.find((x)=>x.id===alvo)){S.sumiu=alvo;return true}
+  S.sumiu='';return novo}
 const digitando=()=>{const e=document.activeElement;return !!(e&&GT.root&&GT.root.contains(e)&&(e.tagName==='TEXTAREA'||e.tagName==='SELECT'||(e.tagName==='INPUT'&&['checkbox','file','button'].indexOf(e.type)<0)))};
 /* Mostra na hora o que já está no aparelho e atualiza por trás. */
 async function ir(view,arg){S.view=view;S.arg=arg||null;S.cur=null;if(view==='nova')setF({passos:[],materiais:[],refs:[]});
@@ -2556,7 +2558,7 @@ function vTarefas(){if(S.simples)return vTarefasM();const me=S.user.id,f=S.filtr
 
 /* ---------- detalhe da tarefa ---------- */
 async function abrirTarefa(id){const r=await api('taskGet',{id});if(!r.ok){toast(r.erro,true);return null}return r.data}
-function vTarefa(){const t=S.cur;if(!t||t.id!==S.arg){S.cur=null;const l=S.tarefas.find((x)=>x.id===S.arg);return `<button class="btn sm" onclick="GT.ir('tarefas')">← Tarefas</button>${l?`<h1>${esc(l.codigo)} · ${esc(l.titulo)}</h1>${chip(l.status)}`:''}<p class="dim">Carregando detalhes…</p>`}
+function vTarefa(){const t=S.cur;if(!t||t.id!==S.arg){S.cur=null;const l=S.tarefas.find((x)=>x.id===S.arg);if(!l&&S.sumiu===S.arg)return `<button class="btn sm" onclick="GT.ir('tarefas')">← Tarefas</button><h1>Tarefa não encontrada</h1><p class="dim">Ela pode ter sido apagada, ou não aparece no seu acesso.</p>`;return `<button class="btn sm" onclick="GT.ir('tarefas')">← Tarefas</button>${l?`<h1>${esc(l.codigo)} · ${esc(l.titulo)}</h1>${chip(l.status)}`:''}<p class="dim">Carregando detalhes…</p>`}
   const me=S.user.id,ex=noTime(t,me),andando=t.status==='EM_ANDAMENTO',blk=(l,v)=>v?`<h3>${l}</h3><p style="white-space:pre-wrap;margin:0">${esc(v)}</p>`:'';
   const ac=[];if(t.status==='RASCUNHO'&&gTar())ac.push(`<button class="btn pri" onclick="GT.tk('taskPublish','Tarefa publicada')">Publicar</button>`);
   if(['ATRIBUIDA','PAUSADA','CORRECAO_NECESSARIA'].includes(t.status)&&(ex||gTar()&&t.executorId))ac.push(`<button class="btn pri" onclick="GT.tk('taskStart','Tarefa iniciada')">${t.status==='CORRECAO_NECESSARIA'?'Iniciar correção':t.status==='PAUSADA'?'Retomar':'Iniciar'}</button>`);
