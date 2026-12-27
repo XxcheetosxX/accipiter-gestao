@@ -1,0 +1,67 @@
+name: Gerar app de teste (Android)
+# App separado do oficial: outro nome, outro id e abre a pasta /teste/ do site. Nao mexe na versao da equipe.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['apps-teste.tar.gz', '.github/workflows/apps-teste.yml']
+permissions:
+  contents: read
+concurrency:
+  group: apps-teste
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extrair projeto
+        run: tar xzf apps-teste.tar.gz
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Montar o projeto Android com os widgets
+        working-directory: apps/android
+        env: { CANAL: teste }
+        run: |
+          npm install
+          npx cap add android
+          npx capacitor-assets generate --android --assetPath resources
+          node widgets/aplicar.js
+      # A chave fica no segredo CHAVE_APP do repositorio (Settings, Secrets and variables, Actions). Nunca neste arquivo.
+      - name: Preparar a assinatura
+        working-directory: apps/android
+        env: { CHAVE_APP: '${{ secrets.CHAVE_APP }}' }
+        run: bash widgets/chave.sh
+      - name: Gerar .apk
+        working-directory: apps/android
+        run: |
+          cd android && chmod +x gradlew && ./gradlew assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ../../Accipiter-Gestao-teste.apk
+      - name: Conferir o .apk
+        working-directory: apps
+        run: |
+          B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$B/apksigner" verify --print-certs Accipiter-Gestao-teste.apk
+          "$B/aapt2" dump badging Accipiter-Gestao-teste.apk | grep -E "^package|dkVersion|^application-label:"
+          test "$("$B/aapt2" dump xmltree --file AndroidManifest.xml Accipiter-Gestao-teste.apk | grep -c 'android.appwidget.provider')" = 4
+      - uses: actions/upload-artifact@v4
+        with: { name: Accipiter-Gestao-teste, path: apps/Accipiter-Gestao-teste.apk }
+  publicar:
+    needs: [android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: saida, merge-multiple: true }
+      - name: Publicar como teste
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apps-teste
+          name: App Android de teste (widgets)
+          body: "Versão de teste, só para experimentar os widgets. O app da equipe continua em Latest."
+          files: saida/*
+          prerelease: true
+          make_latest: false
