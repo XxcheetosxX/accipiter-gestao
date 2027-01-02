@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="mfg-versao" content="6ec058408c15"><title>Accipiter · Manufatura</title>
+<meta name="mfg-versao" content="a05b9839a1b2"><title>Accipiter · Manufatura</title>
 <link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <script defer src="config.js"></script>
 <script>try{new Function("async function f(){var a={b:1};var c={...a};try{}catch{}return c}")}catch(e){location.replace("maquina.html")}</script>
@@ -11,7 +11,7 @@
 <script defer src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
 <script defer src="https://unpkg.com/prop-types@15.8.1/prop-types.js"></script>
 <script defer src="https://unpkg.com/recharts@2.15.4/umd/Recharts.js"></script>
-<script defer src="app.js?v=480727d2df"></script>
+<script defer src="app.js?v=86ac04cabb"></script>
 <style>
   html, body { margin: 0; padding: 0; background: #030b0e; color-scheme: dark; }
 </style>
@@ -2541,6 +2541,7 @@ const fechada=(t)=>['CONCLUIDA','CANCELADA','APROVADA'].includes(t.status);
 const emRev=(t)=>t.status==='AGUARDANDO_REVISAO',atrP=(t)=>!!atrasada(t)&&!emRev(t)&&t.status!=='RASCUNHO';
 const FPN={p_and:['Em andamento',(t)=>['EM_ANDAMENTO','PAUSADA','CORRECAO_NECESSARIA'].includes(t.status)&&!atrP(t)],p_ini:['Falta começar',(t)=>t.status==='ATRIBUIDA'&&!atrP(t)],p_atr:['Atrasadas',atrP],p_liv:['Livres para pegar',livreT],p_rev:['Esperando revisão',emRev]};
 GT.lista=(f)=>{S.filtro=f;S.busca='';S.fEsc=1;S.view='tarefas';S.arg=null;S.cur=null;GT.voltou=true;if(GT.root&&S.token)draw(true)};
+GT.melhoria=async(a,p)=>{if(!(await GT.garante()))return{ok:false,entra:true};return api(a,p||{})};
 GT.painel=async()=>{if(!(await GT.garante()))return{ok:false,entra:true};return api('painelGt')};
 function vTarefasM(){const me=S.user.id,T=S.tarefas,F={livres:(t)=>euPego()&&livreT(t)&&!noTime(t,me),minhas:(t)=>noTime(t,me),revisar:(t)=>S.fila.some((x)=>x.id===t.id),atrasadas:(t)=>atrasada(t)&&(noTime(t,me)||livreT(t)||!t.executorId),todas:()=>true};
   if(!S.fEsc||!F[S.filtro])S.filtro=T.some((t)=>F.minhas(t)&&!fechada(t))?'minhas':'livres';
@@ -2668,12 +2669,12 @@ function mSubmit2(t){const semC=t.materiais.length&&!(t.consumos||[]).length,ja=
   ${t.exigeSenha===false?'':`<label>Confirme sua senha</label>${usuOculto()}<input id="sn" type="password" autocomplete="current-password">`}<div class="row" style="margin-top:14px"><button class="btn pri" onclick="GT.enviar()">${t.exigeSenha===false?'Enviar para revisão':'Assinar e enviar'}</button><button class="btn" onclick="GT.fechar()">Voltar</button></div>`)}
 async function enviar(){let usou=[];if(estq().length&&$('#us')&&!US.nao){if(US.L.some((l)=>!l.rec||!(Number(l.qtd)>0)))return toast('Escolha o material e a quantidade, ou tire a linha.',true);usou=US.L.map((l)=>({rec:l.rec,qtd:Number(l.qtd)}));if(!usou.length)return toast('Diga qual material usou, ou marque que não usou.',true)}if(S.cur.semRevisao){const r=await act('taskSubmit',{usou,id:S.cur.id,direto:true,obsFinais:$('#of').value},'Tarefa finalizada');if(r){fechar();if(usou.length)toast('Tarefa finalizada. Material abatido do estoque.');refreshCur()}return}const r=await act('taskSubmit',{usou,id:S.cur.id,declaracao:$('#dc').value,obsFinais:$('#of').value,senha:$('#sn')?$('#sn').value:'',semConsumo:!!($('#sc')&&$('#sc').checked)},'Enviada para revisão');if(r){fechar();if(usou.length)toast('Enviada para revisão. Material abatido do estoque.');refreshCur()}}
 function mReview(res){const outros=S.users.filter((u)=>u.ativo&&u.id!==S.user.id&&u.revisa!=='nao'&&(u.revisa==='todas'||!(S.cur&&noTime(S.cur,u.id))));
-  modal(`<h2>${res==='APROVADA'?'Aprovar tarefa':'Devolver para correção'}</h2>${S.cur&&noTime(S.cur,S.user.id)?'<p class="warn" data-propria>Você fez esta tarefa. Se revisar no seu nome, o histórico vai mostrar que foi a própria.</p>':''}<p class="dim">Critérios: ${esc(S.cur.criterios||'—')}</p><label>${res==='APROVADA'?'Comentários (opcional)':'Motivo da devolução (obrigatório)'}</label><textarea id="rc"></textarea>
+  modal(`<h2>${res==='APROVADA'?'Aprovar tarefa':'Devolver para correção'}</h2>${S.cur&&noTime(S.cur,S.user.id)?'<p class="warn" data-propria>Você fez esta tarefa. Se revisar no seu nome, o histórico vai mostrar que foi a própria.</p>':''}<p class="dim">Critérios: ${esc(S.cur.criterios||'—')}</p><label>${res==='APROVADA'?'Comentários (opcional)':'O que precisa corrigir (obrigatório)'}</label><textarea id="rc"></textarea>${res==='APROVADA'?'':`<label>Motivo principal (obrigatório)</label><select id="rcz"><option value="">Escolha o mais próximo</option>${(window.MEL_CAUSAS||[]).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select>`}
   <label>Quem está verificando?</label><select id="rq" onchange="GT.rqMuda()"><option value="">Eu mesmo (${esc(S.user.nome)})</option>${outros.map((u)=>`<option value="${u.id}">${esc(u.nome)}</option>`).join('')}</select>
   <div id="rq1" style="display:none"><p class="dim" style="margin:6px 0">Outra pessoa verifica sem você sair da sua conta: ela digita o próprio nome de usuário e senha.</p><label>Nome de usuário de quem verifica</label><input id="rn" autocomplete="off"></div>
   <label id="rsl">Confirme sua senha</label>${usuOculto()}<input id="rs" type="password" autocomplete="new-password"><div class="row" style="margin-top:14px"><button class="btn ${res==='APROVADA'?'pri':'red'}" onclick="GT.revisar('${res}')">Confirmar</button><button class="btn" onclick="GT.fechar()">Voltar</button></div>`)}
 function rqMuda(){const o=$('#rq').value;$('#rq1').style.display=o?'block':'none';$('#rsl').textContent=o?'Senha de quem verifica':'Confirme sua senha';$('#rs').value=''}
-async function revisar(res){const o=$('#rq').value;const p={id:S.cur.id,resultado:res,comentarios:$('#rc').value,senha:$('#rs').value};if(o){p.por={id:o,nome:$('#rn').value,senha:$('#rs').value};delete p.senha}
+async function revisar(res){const o=$('#rq').value;const p={id:S.cur.id,resultado:res,comentarios:$('#rc').value,senha:$('#rs').value};if($('#rcz')){if(!$('#rcz').value)return toast('Escolha o motivo principal.',true);p.causa=$('#rcz').value}if(o){p.por={id:o,nome:$('#rn').value,senha:$('#rs').value};delete p.senha}
   const r=await act('taskReview',p,res==='APROVADA'?'Tarefa aprovada':'Tarefa devolvida');if(r){fechar();refreshCur()}}
 function mCancel(){modal(`<h2>Cancelar tarefa</h2><label>Motivo (obrigatório)</label><textarea id="cm2"></textarea><div class="row" style="margin-top:14px"><button class="btn red" onclick="GT.cancelar()">Cancelar tarefa</button><button class="btn" onclick="GT.fechar()">Voltar</button></div>`)}
 async function cancelar(){const r=await act('taskCancel',{id:S.cur.id,motivo:$('#cm2').value},'Tarefa cancelada');if(r){fechar();refreshCur()}}
